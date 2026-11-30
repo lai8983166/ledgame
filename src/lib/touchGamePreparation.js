@@ -4,6 +4,11 @@ import { normalizeLevelOption } from "./simpleLevelOptions.js";
 export const TOUCH_PLAYER_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6]);
 export const MAX_PLAYER_COUNT = 2147483647; // Java Integer used by the preparation API.
 export const TOUCH_GAME_COUNTDOWN_SECONDS = 5;
+export function normalizeTouchReadyCountdownSeconds(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 3600
+    ? value
+    : TOUCH_GAME_COUNTDOWN_SECONDS;
+}
 export const TOUCH_PREPARATION_STEP_TIMEOUT_SECONDS = 20;
 export function normalizeTouchPreparationTimeoutSeconds(value) {
   const seconds = Number(value);

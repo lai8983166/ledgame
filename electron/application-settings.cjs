@@ -44,6 +44,7 @@ const DEFAULT_APPLICATION_SETTINGS = Object.freeze({
   touchIdlePromptTexts: TOUCH_IDLE_PROMPT_DEFAULTS,
   touchIdlePromptFontSize: TOUCH_IDLE_PROMPT_FONT_SIZE_DEFAULT,
   touchPreparationTimeoutSeconds: 20,
+  touchReadyCountdownSeconds: 5,
   secondaryIdlePromptText: SECONDARY_IDLE_PROMPT_DEFAULT,
   secondaryIdleSubtitleText: '',
   secondaryIdleSubtitleStyle: 'sans',
@@ -164,6 +165,9 @@ function normalizeApplicationSettings(value) {
     touchPreparationTimeoutSeconds: Number.isInteger(source.touchPreparationTimeoutSeconds)
       && source.touchPreparationTimeoutSeconds >= 1 && source.touchPreparationTimeoutSeconds <= 3600
       ? source.touchPreparationTimeoutSeconds : 20,
+    touchReadyCountdownSeconds: Number.isInteger(source.touchReadyCountdownSeconds)
+      && source.touchReadyCountdownSeconds >= 1 && source.touchReadyCountdownSeconds <= 3600
+      ? source.touchReadyCountdownSeconds : DEFAULT_APPLICATION_SETTINGS.touchReadyCountdownSeconds,
     secondaryIdlePromptText: normalizeSecondaryIdlePromptText(source.secondaryIdlePromptText),
     secondaryIdleSubtitleText: typeof source.secondaryIdleSubtitleText === 'string' && Array.from(source.secondaryIdleSubtitleText.trim()).length <= SECONDARY_IDLE_PROMPT_MAX_LENGTH ? source.secondaryIdleSubtitleText.trim() : '',
     secondaryIdleSubtitleStyle: subtitleStyles.includes(source.secondaryIdleSubtitleStyle) ? source.secondaryIdleSubtitleStyle : 'sans',
@@ -188,6 +192,10 @@ function validateSettingsPatch(value) {
   if ('touchPreparationTimeoutSeconds' in patch && (!Number.isInteger(patch.touchPreparationTimeoutSeconds)
     || patch.touchPreparationTimeoutSeconds < 1 || patch.touchPreparationTimeoutSeconds > 3600)) {
     throw new Error('Touch preparation timeout must be an integer between 1 and 3600 seconds')
+  }
+  if ('touchReadyCountdownSeconds' in patch && (!Number.isInteger(patch.touchReadyCountdownSeconds)
+    || patch.touchReadyCountdownSeconds < 1 || patch.touchReadyCountdownSeconds > 3600)) {
+    throw new Error('Touch ready countdown must be an integer between 1 and 3600 seconds')
   }
   if ('secondaryIdleSubtitleFontSize' in patch && (!Number.isInteger(patch.secondaryIdleSubtitleFontSize)
     || patch.secondaryIdleSubtitleFontSize < SECONDARY_IDLE_PROMPT_FONT_SIZE_MIN

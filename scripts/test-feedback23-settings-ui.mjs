@@ -88,7 +88,7 @@ try {
     await password.fill('123456');
     for (const value of ['5', '72.5', '201', '']) { await font(0).fill(value); assert.equal(await font(0).getAttribute('aria-invalid'), 'true'); assert.equal(await save().isDisabled(), true); }
     await font(0).fill('80');
-    const timeout = page.locator('input[max="3600"]');
+    const timeout = page.getByRole('spinbutton', { name: /返回首页倒计时/ });
     assert.equal(await timeout.inputValue(), '20');
     for (const value of ['0', '1.5', '3601', '']) { await timeout.fill(value); assert.equal(await timeout.getAttribute('aria-invalid'), 'true'); assert.equal(await save().isDisabled(), true); }
     assert.equal(await page.evaluate(() => window.fixture.writes.length), count);
@@ -97,6 +97,19 @@ try {
     assert.equal(await page.evaluate(() => window.fixture.writes.at(-1).touchPreparationTimeoutSeconds), 3600);
     await timeout.fill('1'); await save().click();
     assert.equal(await timeout.inputValue(), '1');
+  });
+  await check('触屏就绪倒计时单独保存，重新打开配置后回显', async () => {
+    const countdown = page.getByRole('spinbutton', { name: /触屏就绪倒计时/ });
+    assert.equal(await countdown.inputValue(), '5');
+    await countdown.fill('0');
+    assert.equal(await countdown.getAttribute('aria-invalid'), 'true');
+    assert.equal(await save().isDisabled(), true);
+    await countdown.fill('3');
+    await save().click();
+    assert.equal(await page.evaluate(() => window.fixture.writes.at(-1).touchReadyCountdownSeconds), 3);
+    assert.equal(await page.evaluate(() => window.fixture.writes.at(-1).touchPreparationTimeoutSeconds), 1);
+    await mount('ApplicationSettingsView');
+    assert.equal(await countdown.inputValue(), '3');
   });
   await check('旧上下标题继承原字号，独立设置后只改变对应标题并响应广播', async () => {
     assert.equal(await font(1).inputValue(), '96'); assert.equal(await font(2).inputValue(), '96');
@@ -198,7 +211,7 @@ try {
     }
     await page.evaluate(() => window.fixture.set({ secondaryDisplayBackgroundPath: 'new-background.png', touchPreparationTimeoutSeconds: 77 }));
     assert.equal(await name.inputValue(), '图标更换前的草稿');
-    assert.equal(await page.locator('input[max="3600"]').inputValue(), '77');
+    assert.equal(await page.getByRole('spinbutton', { name: /返回首页倒计时/ }).inputValue(), '77');
     await save().click();
     await page.waitForFunction(() => window.fixture.writes.at(-1)?.navigationTitle === '图标更换前的草稿');
     assert.equal(await save().isDisabled(), true);

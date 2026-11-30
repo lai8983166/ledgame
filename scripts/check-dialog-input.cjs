@@ -33,6 +33,22 @@ async function mountSpirits(page) {
   await page.locator('.spirit-thumbnail-card').first().waitFor()
 }
 
+async function assertDeletionWarning(dialog) {
+  const marker = dialog.locator('p > .deletion-warning-mark').first()
+  await marker.waitFor()
+  const warning = await marker.evaluate(element => {
+    const style = getComputedStyle(element)
+    const [red, green, blue] = style.color.match(/\d+/g).map(Number)
+    return {
+      text: element.textContent,
+      first: element.parentElement.firstChild === element,
+      red: red > green && red > blue,
+      bold: Number(style.fontWeight) >= 700,
+    }
+  })
+  assert.deepEqual(warning, { text: '!', first: true, red: true, bold: true })
+}
+
 async function runDialogInputChecks({ electron = false, hold = false } = {}) {
   fs.mkdirSync(path.join(root, '.build'), { recursive: true })
   const work = fs.mkdtempSync(path.join(root, '.build', 'dialog-input-'))
@@ -72,10 +88,13 @@ async function runDialogInputChecks({ electron = false, hold = false } = {}) {
     page.setDefaultTimeout(20000)
     await page.waitForFunction(() => typeof window.mountComponent === 'function')
     await page.evaluate(() => { window.confirm = () => { throw Error('Native confirmation must not be called') } })
+    await page.evaluate(() => window.mountComponent('CatalogDeleteDialog', { message: '目录删除提示' }))
+    await assertDeletionWarning(page.locator('.catalog-confirm-dialog'))
     await mountSpirits(page)
     await page.locator('.spirit-thumbnail-card').first().hover()
     await page.locator('.spirit-delete-button').first().click()
-    await page.locator('.application-confirm-dialog').waitFor()
+    await assertDeletionWarning(page.locator('.application-confirm-dialog'))
+    report.checks.push('Catalog and shared deletion warnings start with a bold red exclamation mark')
     await page.evaluate(() => {
       window.__oldAccept = document.querySelector('.application-confirm-dialog').__vueParentComponent.setupState.accept
     })
@@ -172,6 +191,7 @@ async function runDialogInputChecks({ electron = false, hold = false } = {}) {
       window.__pendingConfirm = state.confirmAction('验收影响确认')
     })
     await page.locator('.application-confirm-dialog').waitFor()
+    assert.equal(await page.locator('.application-confirm-dialog .deletion-warning-mark').count(), 0)
     await page.keyboard.press('Escape')
     await page.locator('.application-confirm-dialog').waitFor({ state: 'detached' })
     assert.equal(await page.locator('.game-effect-dialog').count(), 1)

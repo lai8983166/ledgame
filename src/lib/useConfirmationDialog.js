@@ -14,13 +14,13 @@ export function useConfirmationDialog() {
     request.resolve(accepted === true && !disposed);
   }
 
-  function confirmAction(message) {
+  function confirmAction(message, { deletion = false } = {}) {
     // A second click must not queue a second destructive operation.
     if (disposed || pending) return Promise.resolve(false);
     const id = ++sequence;
     return new Promise(resolve => {
       pending = { id, resolve };
-      confirmation.value = { id, message };
+      confirmation.value = { id, message, deletion };
     });
   }
 

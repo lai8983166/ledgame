@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { SUPPORTED_LOCALES } from "../i18n/index.js";
 import { createApplicationSettingsPatch } from "../lib/applicationSettingsPatch.js";
 import { applicationSettingsValidation } from "../lib/applicationSettingsValidation.js";
+import { normalizeTouchReadyCountdownSeconds, TOUCH_GAME_COUNTDOWN_SECONDS } from "../lib/touchGamePreparation.js";
 
 const { t, locale } = useI18n({ useScope: "global" });
 const api = window.appSettings;
@@ -24,6 +25,7 @@ const saved = ref({
   touchIdlePromptTexts: defaultPromptTexts(),
   touchIdlePromptFontSize: 72,
   touchPreparationTimeoutSeconds: 20,
+  touchReadyCountdownSeconds: TOUCH_GAME_COUNTDOWN_SECONDS,
   secondaryIdlePromptText: "LED FLOOR GAME",
   secondaryIdlePromptFontSize: 72,
   secondaryIdleSubtitleFontSize: 72,
@@ -40,6 +42,7 @@ const draft = reactive({
   touchIdlePromptTexts: defaultPromptTexts(),
   touchIdlePromptFontSize: 72,
   touchPreparationTimeoutSeconds: 20,
+  touchReadyCountdownSeconds: TOUCH_GAME_COUNTDOWN_SECONDS,
   secondaryIdlePromptText: "LED FLOOR GAME",
   secondaryIdlePromptFontSize: 72,
   secondaryIdleSubtitleFontSize: 72,
@@ -70,6 +73,7 @@ const dirty = computed(
     || JSON.stringify(draft.touchIdlePromptTexts) !== JSON.stringify(saved.value.touchIdlePromptTexts)
     || draft.touchIdlePromptFontSize !== saved.value.touchIdlePromptFontSize
     || draft.touchPreparationTimeoutSeconds !== saved.value.touchPreparationTimeoutSeconds
+    || draft.touchReadyCountdownSeconds !== saved.value.touchReadyCountdownSeconds
     || draft.secondaryIdlePromptText !== saved.value.secondaryIdlePromptText
     || draft.secondaryIdlePromptFontSize !== saved.value.secondaryIdlePromptFontSize
     || draft.secondaryIdleSubtitleFontSize !== saved.value.secondaryIdleSubtitleFontSize
@@ -154,6 +158,7 @@ function applySettings(settings, preserveDraft = true) {
     touchPreparationTimeoutSeconds: Number.isInteger(settings?.touchPreparationTimeoutSeconds)
       && settings.touchPreparationTimeoutSeconds >= 1 && settings.touchPreparationTimeoutSeconds <= 3600
       ? settings.touchPreparationTimeoutSeconds : 20,
+    touchReadyCountdownSeconds: normalizeTouchReadyCountdownSeconds(settings?.touchReadyCountdownSeconds),
     secondaryIdlePromptText: typeof settings?.secondaryIdlePromptText === "string"
       && settings.secondaryIdlePromptText.trim()
       ? settings.secondaryIdlePromptText.trim()
@@ -321,6 +326,20 @@ async function testMemberPlatform() {
           <span>{{ t('applicationSettings.preparationTimeoutSeconds') }} <b class="required-mark">*</b></span>
           <input v-model.number="draft.touchPreparationTimeoutSeconds" type="number" min="1" max="3600" step="1" required :aria-invalid="Boolean(fieldError('touchPreparationTimeoutSeconds'))" />
           <small v-if="fieldError('touchPreparationTimeoutSeconds')" class="application-settings-error">{{ fieldError('touchPreparationTimeoutSeconds') }}</small>
+        </label>
+
+        <label class="application-settings-field">
+          <span>{{ t('applicationSettings.touchReadyCountdownSeconds') }} <b class="required-mark">*</b></span>
+          <input
+            v-model.number="draft.touchReadyCountdownSeconds"
+            type="number"
+            min="1"
+            max="3600"
+            step="1"
+            required
+            :aria-invalid="Boolean(fieldError('touchReadyCountdownSeconds'))"
+          />
+          <small v-if="fieldError('touchReadyCountdownSeconds')" class="application-settings-error">{{ fieldError('touchReadyCountdownSeconds') }}</small>
         </label>
 
         <label v-if="draft.entryMethod === 'coin'" class="application-settings-field">

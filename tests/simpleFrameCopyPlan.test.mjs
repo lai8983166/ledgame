@@ -11,11 +11,11 @@ test("previous frame is an overwrite target", () => {
   });
 });
 
-test("next existing frame requires overwrite confirmation", () => {
-  assert.deepEqual(createWholeFrameCopyPlan("next", 0, 2), {
-    targetIndices: [1],
-    overwriteIndices: [1],
-    createIndex: null,
+test("next copy inserts immediately before the existing frame", () => {
+  assert.deepEqual(createWholeFrameCopyPlan("next", 1, 4), {
+    targetIndices: [2],
+    overwriteIndices: [],
+    createIndex: 2,
   });
 });
 

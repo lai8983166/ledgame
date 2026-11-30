@@ -70,7 +70,7 @@ try {
     assert.equal(await page.evaluate(() => window.getComponentSetup().activeFrame.repeatTimes), 1);
     assert.deepEqual(await page.evaluate(() => window.fixture.simple.levels[0].frameList.map(frame => frame.repeatTimes)), [7, 3]);
   });
-  await check('循环次数显示次数整数输入，秒数仍显示时间值，保存 payload 保留次数', async () => {
+  await check('循环次数显示次数整数输入，秒数仍显示时长（秒），保存 payload 保留次数', async () => {
     const timeMode = page.locator('.level-limit-fields select').first();
     await timeMode.selectOption('CYCLE_COUNT');
     const count = page.locator('.level-limit-fields label').filter({ has: page.locator('span').filter({ hasText: /^次数$/ }) }).locator('input');
@@ -79,9 +79,32 @@ try {
     const option = await page.evaluate(() => window.getComponentSetup().createEditorPayload().levels.at(-1).option);
     assert.equal(option.timeLimitMode, 'CYCLE_COUNT'); assert.equal(option.timeLimitValue, 5);
     await timeMode.selectOption('CYCLE_SECONDS');
-    const seconds = page.locator('.level-limit-fields label').filter({ has: page.locator('span').filter({ hasText: /^时间值$/ }) }).locator('input');
+    const seconds = page.locator('.level-limit-fields label').filter({ has: page.locator('span').filter({ hasText: /^时长（秒）$/ }) }).locator('input');
     assert.equal(await seconds.inputValue(), '5');
     await timeMode.selectOption('UNLIMITED'); assert.equal(await seconds.count(), 0);
+  });
+  await check('复制中间帧插入独立副本并保留原后一帧，复制末帧追加', async () => {
+    await mount('SimpleGameEditorView', { gameId: 1 });
+    await page.waitForFunction(() => window.getComponentSetup()?.editorFitReady);
+    const copy = page.getByRole('button', { name: '复制当前帧到后一帧', exact: true });
+    await page.evaluate(() => {
+      const { activeLevel } = window.getComponentSetup();
+      activeLevel.frameList[0].matrix = [{ id: 'source', x: 0, y: 0, color: 0, points: [[0, 0]] }];
+      activeLevel.frameList[1].matrix = [{ id: 'original-next', x: 4, y: 4, color: 0, points: [[0, 0]] }];
+    });
+    const frameData = () => page.evaluate(() => window.getComponentSetup().activeLevel.frameList.map(
+      frame => [frame.repeatTimes, ...frame.matrix.map(object => [object.id, object.points[0][0]])],
+    ));
+    await copy.click();
+    assert.deepEqual(await frameData(), [[7, ['source', 0]], [7, ['source', 0]], [3, ['original-next', 0]]]);
+    assert.equal(await page.evaluate(() => window.getComponentSetup().activeFrameIndex), 1);
+    await page.evaluate(() => {
+      const editor = window.getComponentSetup();
+      editor.activeFrame.matrix[0].points[0][0] = 1;
+      editor.selectFrame(2);
+    });
+    await copy.click();
+    assert.deepEqual(await frameData(), [[7, ['source', 0]], [7, ['source', 1]], [3, ['original-next', 0]], [3, ['original-next', 0]]]);
   });
   for (const mode of ['[1]', '[2]', '[3]']) await check(`${mode} 新建入口只弹一次配置，取消和保存均不创建游戏`, async () => {
     await page.evaluate(mode => { window.fixture.draftMode = mode; }, mode);

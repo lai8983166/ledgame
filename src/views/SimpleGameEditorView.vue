@@ -1896,7 +1896,7 @@ async function deleteCurrentLevel(index = activeLevelIndex.value) {
   const levelName = level.label || `Level ${index + 1}`;
   const frameCount = level.frameList?.length || 0;
   const originalDocument = document.value;
-  if (!await confirmAction(t("simple.deleteLevelConfirm", { name: levelName, count: frameCount }))) {
+  if (!await confirmAction(t("simple.deleteLevelConfirm", { name: levelName, count: frameCount }), { deletion: true })) {
     return;
   }
   if (!isConfirmationCurrent() || busyAction.value || document.value !== originalDocument ||
@@ -1955,7 +1955,7 @@ async function deleteCurrentFrame() {
   const originalDocument = document.value;
   const originalFrameIndex = activeFrameIndex.value;
   const originalFrame = level.frameList[originalFrameIndex];
-  if (!await confirmAction(t("simple.deleteFrameConfirm", { number: originalFrameIndex + 1 }))) {
+  if (!await confirmAction(t("simple.deleteFrameConfirm", { number: originalFrameIndex + 1 }), { deletion: true })) {
     return;
   }
   if (!isConfirmationCurrent() || busyAction.value || document.value !== originalDocument || activeLevel.value !== level ||
@@ -4040,7 +4040,7 @@ function formatRuntimeSummary(value) {
       @close="closeLevelPreview"
     />
   </div>
-  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message"
+  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message" :deletion="confirmation.deletion"
     @accept="resolveConfirmation(true, $event)" @cancel="resolveConfirmation(false, $event)" />
 </template>
 

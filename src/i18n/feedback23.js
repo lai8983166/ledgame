@@ -40,11 +40,28 @@ const nextLevel = {
   'ro-RO':'Treci la nivelul următor', 'ar-SA':'الانتقال إلى المستوى التالي',
 };
 
+const touchReadyCountdownLabels = {
+  'zh-CN': '触屏就绪倒计时（秒）',
+  'en-US': 'Touch ready countdown (seconds)',
+  'es-ES': 'Cuenta atrás de inicio táctil (segundos)',
+  'pt-PT': 'Contagem decrescente de início tátil (segundos)',
+  'fr-FR': 'Compte à rebours avant le démarrage tactile (secondes)',
+  'de-DE': 'Countdown vor dem Touch-Spielstart (Sekunden)',
+  'pl-PL': 'Odliczanie do startu gry dotykowej (sekundy)',
+  'ru-RU': 'Отсчёт до запуска игры на сенсорном экране (секунды)',
+  'vi-VN': 'Đếm ngược trước khi bắt đầu trên màn hình cảm ứng (giây)',
+  'it-IT': 'Conto alla rovescia prima dell’avvio da schermo touch (secondi)',
+  'cs-CZ': 'Odpočet do spuštění hry na dotykové obrazovce (sekundy)',
+  'ko-KR': '터치 게임 시작 준비 카운트다운(초)',
+  'ro-RO': 'Numărătoare inversă înainte de pornirea jocului tactil (secunde)',
+  'ar-SA': 'العد التنازلي قبل بدء اللعب على شاشة اللمس (ثوانٍ)',
+};
+
 export function feedback23Catalog(locale) {
   const [label, sans, serif, mono] = subtitleStyleLabels[locale];
   const [top, bottom, timeout, required, integer, text, password, levelList, levelSelection, levelConfiguration, title, message, save, discard, stay, seconds, step, dimensions] = copy[locale];
   return {
-    applicationSettings: { subtitleStyle: { label, sans, serif, mono }, secondaryIdleTopTitleFontSize: top, secondaryIdleSubtitleFontSize: bottom, preparationTimeoutSeconds: timeout, validation: { required, integer, text, password } },
+    applicationSettings: { subtitleStyle: { label, sans, serif, mono }, secondaryIdleTopTitleFontSize: top, secondaryIdleSubtitleFontSize: bottom, preparationTimeoutSeconds: timeout, touchReadyCountdownSeconds: touchReadyCountdownLabels[locale], validation: { required, integer, text, password } },
     editorDebug: { levelList, levelSelection, levelConfiguration, nextLevel: nextLevel[locale] },
     editorLeave: { title, message, save, discard, stay },
     simple: { levelTimeSecondsValue: seconds },

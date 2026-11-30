@@ -19,6 +19,8 @@ export function fitDebugLedGrid(columns, rows, hostWidth, hostHeight) {
 
 export function debugLedCellAt(grid, pointX, pointY) {
   if (!grid.pitch || !Number.isFinite(pointX) || !Number.isFinite(pointY)) return null;
+  if (pointX < grid.gap || pointX >= grid.width - grid.gap
+      || pointY < grid.gap || pointY >= grid.height - grid.gap) return null;
   const x = Math.floor(pointX / grid.pitch);
   const y = Math.floor(pointY / grid.pitch);
   if (x < 0 || y < 0 || x >= grid.columns || y >= grid.rows) return null;

@@ -42,8 +42,8 @@ test('all four peripheral walls align with the actual first and last RGB cell ce
 test('fractional-pitch hit testing reaches the last cell and rejects gaps and outside edges', () => {
   const grid = debugLedGrid(16, 36, 13.375);
   assert.deepEqual(debugLedCellAt(grid, 15.5 * grid.pitch, 35.5 * grid.pitch), {x:15,y:35});
-  assert.deepEqual(debugLedCellAt(grid, grid.width - grid.padding - .01, grid.height - grid.padding - .01), {x:15,y:35});
-  for (const point of [[0,0], [grid.pitch, grid.pitch / 2], [-.01,10], [grid.width,10], [10,grid.height]]) {
+  assert.deepEqual(debugLedCellAt(grid, grid.width - grid.gap - .01, grid.height - grid.gap - .01), {x:15,y:35});
+  for (const point of [[0,0], [grid.padding + .01, grid.pitch / 2], [grid.pitch, grid.pitch / 2], [-.01,10], [grid.width,10], [10,grid.height]]) {
     assert.equal(debugLedCellAt(grid, ...point), null);
   }
   assert.equal(debugLedCellAt(fitDebugLedGrid(16,36,0,0),0,0),null);

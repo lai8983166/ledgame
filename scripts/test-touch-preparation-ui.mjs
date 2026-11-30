@@ -22,14 +22,16 @@ await context.addInitScript(()=>{
   const publish=()=>{stateListener?.(structuredClone(state));return {data:structuredClone(state)};};
   const participant=uid=>({member:{id:Number(uid),phone:'13800000000',name:`玩家${uid}`},access:{bindingId:Number(uid),uid,status:'READY',durationMinutes:30,remainingSeconds:1800}});
   window.fixture={games,entryMethod:'wristband',timeout:20,failCount:false,failCategories:false,noCategories:false,scanDelay:0,failConfirm:null,canceled:[],updates:[],confirmed:[],
-    changeSettings(seconds){this.timeout=seconds;settingsListener?.({entryMethod:this.entryMethod,touchPreparationTimeoutSeconds:seconds});},
+    settings(){return {entryMethod:this.entryMethod,mode:'game',touchPreparationTimeoutSeconds:this.timeout,touchReadyCountdownSeconds:this.readyCountdown};},
+    changeSettings(seconds){this.timeout=seconds;settingsListener?.(this.settings());},
+    changeReadyCountdown(seconds){this.readyCountdown=seconds;settingsListener?.(this.settings());},
     notifyCatalog(){catalogListener?.();},
     reset(){state={engineState:'PREPARING',runtimeMode:'PRODUCTION',preparation:{sessionId:'test-'+ ++revision,revision,options:{userCount:1,startLevelIndex:0,launchMethod:this.entryMethod,runtimeMode:'PRODUCTION'}}};return publish();},
     scan(uid){scanListener?.({wristbandId:uid});},
     state:()=>structuredClone(state),
   };window.fixture.reset();
   window.appLanguage={get:async()=> 'zh-CN',onChanged:()=>()=>{}};
-  window.appSettings={get:async()=>({entryMethod:window.fixture.entryMethod,mode:'game',touchPreparationTimeoutSeconds:window.fixture.timeout}),onChanged:fn=>{settingsListener=fn;return()=>settingsListener=null;}};
+  window.appSettings={get:async()=>window.fixture.settings(),onChanged:fn=>{settingsListener=fn;return()=>settingsListener=null;}};
   window.mediaLibrary={getPreviewUrl:async p=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.includes('mode')?400:100}" height="${p.includes('mode')?100:300}"><rect width="100%" height="100%" fill="cyan"/></svg>`)})};
   window.ledGame={
     touchPresentationMode:async()=> 'game',touchGameState:async()=>({data:structuredClone(state)}),
@@ -287,8 +289,14 @@ try{
       const box=await page.getByTestId('game-start').boundingBox();assert.ok(box.y+box.height<=height && box.x+box.width<=width);
       assert.ok(await page.locator('.touch-game-wizard').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
     }
-    await page.setViewportSize({width:1366,height:768});await page.getByTestId('game-level-3').click();await page.getByTestId('game-start').click();
-    await page.locator('.touch-shell[data-state="RUNNING"]').waitFor({timeout:10000});
+    await page.setViewportSize({width:1366,height:768});await page.getByTestId('game-level-3').click();
+    await page.evaluate(() => window.fixture.changeReadyCountdown(2));
+    await page.getByTestId('game-start').click();
+    const countdown = page.locator('.touch-countdown-visual strong');
+    assert.equal(await countdown.innerText(), '2');
+    await page.waitForFunction(() => document.querySelector('.touch-countdown-visual strong')?.textContent === '1');
+    await page.locator('.touch-shell[data-state="RUNNING"]').waitFor({timeout:3500});
+    await page.evaluate(() => window.fixture.changeReadyCountdown(undefined));
     const options=await page.evaluate(()=>window.fixture.confirmed.at(-1).options);assert.equal(options.userCount,2);assert.equal(options.startLevelIndex,3);
   });
   await check('Rank本局真实配色、矩形色块、多关卡选择及无控制器弹窗/关闭/重试',async()=>{

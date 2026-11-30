@@ -91,7 +91,7 @@ onBeforeUnmount(()=>observer?.disconnect());
 <style scoped>
 .debug-light-board{width:100%;height:100%;min-width:0;min-height:0;position:relative;overflow:hidden}
 .debug-light-scene{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.debug-wall-frame{position:absolute;box-sizing:border-box;border:1px solid #f00;pointer-events:none}
+.debug-wall-frame{position:absolute;box-sizing:border-box;border:1px solid #171c23;pointer-events:none}
 .debug-light-floor{position:absolute;overflow:hidden}
 .debug-light-floor :deep(.debug-led-canvas-host){padding:0;border:0;border-radius:0;background:#080c12}
 .debug-symbol-light,.debug-circle-light{position:absolute;box-sizing:border-box;transform:translate(-50%,-50%)}

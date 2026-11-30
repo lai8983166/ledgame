@@ -12,7 +12,7 @@ const cache=path.join(process.env.LOCALAPPDATA,'ms-playwright');
 const chrome=(await readdir(cache)).filter(n=>/^chromium-\d+$/.test(n)).sort().at(-1);
 const output=path.join(root,'.build/debug-board-geometry-ui');await mkdir(output,{recursive:true});
 const socket=net.createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
-const server=await createServer({root,server:{host:'127.0.0.1',port,strictPort:true,watch:null}});await server.listen();
+const server=await createServer({root,cacheDir:path.join(output,'vite-cache'),server:{host:'127.0.0.1',port,strictPort:true,hmr:false,watch:null}});await server.listen();
 const browser=await chromium.launch({executablePath:path.join(cache,chrome,'chrome-win64/chrome.exe')}),passed=[],errors=[];
 try{
  for(const dpr of [1,1.5,2]){
@@ -29,7 +29,7 @@ try{
     await page.setViewportSize(viewport);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
     let probe,maxError;
-    await expect.poll(async()=>{try{probe=await page.locator('.debug-light-board').evaluate(probeDebugBoard,{columns,rows});maxError=assertDebugBoardPixels(probe);return true;}catch{return false;}},{timeout:10000}).toBe(true);
+    await expect.poll(async()=>{try{probe=await page.locator('.debug-light-board').evaluate(probeDebugBoard,{columns,rows});maxError=assertDebugBoardPixels(probe);return 'ready';}catch(error){return error.message;}},{timeout:10000}).toBe('ready');
     const last=probe.cells[`${columns-1},${rows-1}`];await page.mouse.click(last.x,last.y);
     assert.deepEqual((await page.evaluate(()=>window.componentEvents.filter(e=>e[0]==='cell-click'))).at(-1),['cell-click',columns-1,rows-1]);
     const before=await page.evaluate(()=>window.componentEvents.filter(e=>e[0]==='cell-click').length);
@@ -51,7 +51,7 @@ try{
    await expect.poll(async()=>(await page.locator('.debug-light-floor').boundingBox()).width).toBeGreaterThan(0);
    for(const wall of walls){
     const selector=`.debug-wall-frame[data-wall="${wall}"]`;
-    await expect(page.locator(selector)).toHaveCSS('border-top-color','rgb(255, 0, 0)');
+    await expect(page.locator(selector)).toHaveCSS('border-top-color','rgb(23, 28, 35)');
     const frame=await page.locator(selector).boundingBox();
     const floor=await page.locator('.debug-light-floor').boundingBox();
     if(wall%2){

@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import DeletionWarningMark from './DeletionWarningMark.vue';
 defineProps({ message: String, busy: Boolean, error: String });
 const emit = defineEmits(['cancel', 'confirm']);
 const { t } = useI18n();
@@ -20,7 +21,7 @@ onBeforeUnmount(() => { if (previous?.isConnected) previous.focus({ preventScrol
   <div class="catalog-confirm-backdrop" @mousedown.self="!busy && emit('cancel')">
     <section ref="dialog" class="catalog-confirm-dialog" role="dialog" aria-modal="true" :aria-label="t('catalogMaintenance.deleteTitle')" @keydown="trap" @keydown.esc.stop="!busy && emit('cancel')">
       <h2>{{ t('catalogMaintenance.deleteTitle') }}</h2>
-      <p>{{ message }}</p>
+      <p><DeletionWarningMark />{{ message }}</p>
       <p v-if="error" class="error-line" role="alert">{{ error }}</p>
       <footer><button class="soft-button" :disabled="busy" @click="emit('cancel')">{{ t('common.cancel') }}</button><button class="action-button" :disabled="busy" @click="emit('confirm')">{{ t('catalogMaintenance.delete') }}</button></footer>
     </section>

@@ -8,7 +8,9 @@ export function applicationSettingsValidation(settings) {
   if (settings.touchExitPassword && !/^\d{4,12}$/.test(settings.touchExitPassword)) errors.touchExitPassword = ['applicationSettings.validation.password'];
   if (!['touch', 'coin', 'wristband'].includes(settings.entryMethod)) errors.entryMethod = ['applicationSettings.validation.required'];
   if (!inRange(settings.coinCount, 1, 999)) errors.coinCount = ['applicationSettings.validation.integer', { min: 1, max: 999 }];
-  if (!inRange(settings.touchPreparationTimeoutSeconds, 1, 3600)) errors.touchPreparationTimeoutSeconds = ['applicationSettings.validation.integer', { min: 1, max: 3600 }];
+  for (const field of ['touchPreparationTimeoutSeconds', 'touchReadyCountdownSeconds']) {
+    if (!inRange(settings[field], 1, 3600)) errors[field] = ['applicationSettings.validation.integer', { min: 1, max: 3600 }];
+  }
   for (const field of ['touchIdlePromptFontSize', 'secondaryIdlePromptFontSize', 'secondaryIdleSubtitleFontSize']) {
     if (!inRange(settings[field], 32, 200)) errors[field] = ['applicationSettings.validation.integer', { min: 32, max: 200 }];
   }

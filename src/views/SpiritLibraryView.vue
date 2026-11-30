@@ -44,7 +44,7 @@ async function deleteSpirit(selected) {
   try {
     const result = await requestSpiritDeletion({
       selected, visibleItems:sortedSpirits.value,
-      confirm:async () => (await confirmAction(t('management.deleteSpiritConfirm', { name:spiritName(selected) })))
+      confirm:async () => (await confirmAction(t('management.deleteSpiritConfirm', { name:spiritName(selected) }), { deletion: true }))
         && isConfirmationCurrent() && spirits.value.includes(selected),
       remove:(id) => spiritApi.value.delete(id),
     });
@@ -134,7 +134,7 @@ onMounted(loadSpirits);
     <p v-if="noticeMessage && !errorMessage" class="status-line">{{ noticeMessage }}</p>
     <SpiritPointEditorDialog v-if="editingSpirit" :spirit="editingSpirit" :creating="creatingSpirit" :saving="isSavingSpirit" :error="editErrorMessage" @cancel="closeSpiritEditor" @save="saveSpirit" />
   </section>
-  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message"
+  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message" :deletion="confirmation.deletion"
     @accept="resolveConfirmation(true, $event)" @cancel="resolveConfirmation(false, $event)" />
 </template>
 

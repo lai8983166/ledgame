@@ -1,9 +1,14 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import DeletionWarningMark from './DeletionWarningMark.vue';
 import { isComposingEvent } from '../lib/dialogInput.js';
 
-const props = defineProps({ message: { type: String, required: true }, requestId: { type: Number, required: true } });
+const props = defineProps({
+  message: { type: String, required: true },
+  requestId: { type: Number, required: true },
+  deletion: Boolean,
+});
 const emit = defineEmits(['accept', 'cancel']);
 const { t } = useI18n();
 const dialog = ref(null);
@@ -51,7 +56,7 @@ onBeforeUnmount(() => {
       <section ref="dialog" class="application-confirm-dialog" role="dialog" aria-modal="true"
         :aria-label="t('common.confirm')" tabindex="-1" data-testid="application-confirm-dialog">
         <h2>{{ t('common.confirm') }}</h2>
-        <p>{{ message }}</p>
+        <p><DeletionWarningMark v-if="deletion" />{{ message }}</p>
         <footer>
           <button ref="cancelButton" class="soft-button" type="button" @click="cancel">{{ t('common.cancel') }}</button>
           <button class="action-button primary" type="button" @click="accept">{{ t('common.confirm') }}</button>

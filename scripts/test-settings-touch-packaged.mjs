@@ -75,7 +75,10 @@ try {
   assert.equal(await page.locator('input[maxlength="12"]').getAttribute('aria-invalid'),'true');
   await page.locator('input[maxlength="12"]').fill('12345678');
   await page.locator('input[min="32"]').nth(1).fill('120');await page.locator('input[min="32"]').nth(2).fill('48');
-  await page.locator('input[max="3600"]').fill('37');
+  await page.getByRole('spinbutton', { name: /返回首页倒计时/ }).fill('37');
+  const readyCountdown = page.getByRole('spinbutton', { name: /触屏就绪倒计时/ });
+  assert.equal(await readyCountdown.inputValue(), '5');
+  await readyCountdown.fill('3');
   await page.locator('select:has(option[value=coin])').selectOption('coin');await page.locator('input[max="999"]').fill('3');
   assert.equal(await page.locator('input[max="65535"]').count(), 0);
   assert.equal(await page.locator('.application-settings-panel small').count(),0);
@@ -89,6 +92,7 @@ try {
   assert.equal(await page.evaluate(async () => (await window.appSettings.get()).memberPlatformPort), memberPort);
   const settings=await page.evaluate(()=>window.appSettings.get());assert.equal(settings.secondaryIdlePromptText,'上标题验收');assert.equal(settings.secondaryIdleSubtitleText,'下标题验收');assert.equal(settings.coinCount,3);
   assert.equal(settings.secondaryIdlePromptFontSize,120);assert.equal(settings.secondaryIdleSubtitleFontSize,48);assert.equal(settings.touchPreparationTimeoutSeconds,37);
+  assert.equal(settings.touchReadyCountdownSeconds, 3);
   await page.getByRole('button', {name:'测试连接',exact:true}).click();
   await page.getByText('会员管理端可访问', {exact:true}).waitFor();
   // The room WebSocket may connect in the background; the connection-test API
@@ -108,6 +112,7 @@ try {
     const reopened=await page.evaluate(()=>window.appSettings.get());
     assert.equal(reopened.secondaryIdlePromptText,'上标题验收');assert.equal(reopened.secondaryIdleSubtitleText,'下标题验收');assert.equal(reopened.coinCount,3);
     assert.equal(reopened.touchExitPassword,'12345678');assert.equal(reopened.secondaryIdlePromptFontSize,120);assert.equal(reopened.secondaryIdleSubtitleFontSize,48);assert.equal(reopened.touchPreparationTimeoutSeconds,37);
+    assert.equal(reopened.touchReadyCountdownSeconds, 3);
     passed.push('重启后副屏上下标题和投币数量持久化');
     await page.evaluate(()=>window.secondaryDisplay.open());const secondary=await findWindow('secondary');
     await secondary.locator('.secondary-subtitle').waitFor();assert.deepEqual(await secondary.locator('.touch-idle-title-face, .secondary-subtitle').allTextContents(),['上标题验收','下标题验收']);
@@ -115,6 +120,7 @@ try {
     assert.equal(await secondary.locator('.secondary-subtitle').evaluate(node => node.style.getPropertyValue('--subtitle-size')), '48px');
     await page.evaluate(()=>window.ledGame.enterGameFlow({mode:'game'}));const touch=await findWindow('touch');
     await touch.locator('.touch-language-trigger').waitFor();
+    assert.equal(await touch.evaluate(async () => (await window.appSettings.get()).touchReadyCountdownSeconds), 3);
     for(const language of ['zh-CN','en-US']){await touch.locator('.touch-language-trigger').click();await touch.locator(`.touch-language-dialog input[value="${language}"]`).click();await touch.locator('.touch-language-dialog').waitFor({state:'hidden'});}
     await touch.locator('.touch-exit-edge').dispatchEvent('pointerup',{pointerType:'mouse',button:0});await touch.locator('.touch-exit-caret').waitFor();
     for(const digit of '12345678')await touch.locator('.touch-exit-grid').getByRole('button',{name:digit,exact:true}).click();

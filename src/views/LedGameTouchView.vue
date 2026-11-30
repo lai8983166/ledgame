@@ -46,6 +46,7 @@ import {
   moveTouchCarousel,
   normalizeTouchGameDocument,
   normalizeTouchPreparationTimeoutSeconds,
+  normalizeTouchReadyCountdownSeconds,
   normalizeTouchPlayerCount,
   hasRequiredWristbandParticipants,
   TOUCH_GAME_COUNTDOWN_SECONDS,
@@ -120,6 +121,7 @@ function closeIntroVideo() {
   if (introReturnFocus?.isConnected) void nextTick(() => introReturnFocus?.focus({ preventScroll: true }));
 }
 const touchPreparationTimeoutSeconds = ref(TOUCH_PREPARATION_STEP_TIMEOUT_SECONDS);
+const touchReadyCountdownSeconds = ref(TOUCH_GAME_COUNTDOWN_SECONDS);
 const preparationStepSecondsRemaining = ref(
   TOUCH_PREPARATION_STEP_TIMEOUT_SECONDS,
 );
@@ -559,6 +561,7 @@ async function loadApplicationSettings() {
 
 function applyApplicationSettings(settings) {
   touchPreparationTimeoutSeconds.value = normalizeTouchPreparationTimeoutSeconds(settings?.touchPreparationTimeoutSeconds);
+  touchReadyCountdownSeconds.value = normalizeTouchReadyCountdownSeconds(settings?.touchReadyCountdownSeconds);
   entryMethod.value =
     settings?.entryMethod === "wristband"
       ? "wristband"
@@ -974,7 +977,6 @@ function resetGamePreparationWizard(sessionId) {
   gameDocument.value = null;
   rankPlayerColors.value = [];
   rankColorGameId = null;
-  countdownValue.value = TOUCH_GAME_COUNTDOWN_SECONDS;
   draft.userCount = normalizeTouchPlayerCount(
     preparation.value?.options?.userCount,
     1,
@@ -1212,7 +1214,7 @@ function startGameCountdown() {
   stopGameCountdown();
   gamePreparationStep.value = "countdown";
   cancelGameCountdown = createTouchCountdown({
-    seconds: TOUCH_GAME_COUNTDOWN_SECONDS,
+    seconds: touchReadyCountdownSeconds.value,
     onTick: (remaining) => {
       countdownValue.value = remaining;
     },
@@ -1226,7 +1228,7 @@ function startGameCountdown() {
 function stopGameCountdown() {
   cancelGameCountdown?.();
   cancelGameCountdown = null;
-  countdownValue.value = TOUCH_GAME_COUNTDOWN_SECONDS;
+  countdownValue.value = touchReadyCountdownSeconds.value;
 }
 
 async function finishGameCountdown(sessionId) {

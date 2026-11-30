@@ -109,6 +109,13 @@ function render() {
     ctx.stroke();
   }
 
+  ctx.strokeStyle = "rgba(255,255,255,0.42)";
+  ctx.strokeRect(offsetX, offsetY, totalWidth, totalHeight);
+
+  const drag = dragState.value;
+  const selection = drag?.moved ? getSelectionBounds(drag, cell, offsetX, offsetY) : null;
+  const labels = [];
+
   // points
   props.document.lines.forEach((line, lineIndex) => {
     const color = channelColor(lineIndex);
@@ -153,29 +160,62 @@ function render() {
         ctx.closePath();
       }
       ctx.fill();
-      ctx.fillStyle = "#0a0e14";
-      ctx.font = `${Math.max(8, Math.floor(cell * 0.4))}px monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(pixelIndex + 1), cx, cy);
+      labels.push({ text: String(pixelIndex + 1), x: cx, y: cy });
     });
   });
 
-  // selection rectangle preview
-  const drag = dragState.value;
-  if (drag && drag.moved) {
-    const start = pixelToCell(drag.startX, drag.startY, cell, offsetX, offsetY);
-    const end = pixelToCell(drag.currentX, drag.currentY, cell, offsetX, offsetY);
-    const x = offsetX + Math.min(start.x, end.x) * cell;
-    const y = offsetY + Math.min(start.y, end.y) * cell;
-    const w = (Math.abs(end.x - start.x) + 1) * cell;
-    const h = (Math.abs(end.y - start.y) + 1) * cell;
+  const normalCrosses = new Path2D();
+  const selectedCrosses = new Path2D();
+  const arm = Math.min(6, cell * 0.24);
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      const selected = selection && column >= selection.left && column <= selection.right &&
+        row >= selection.top && row <= selection.bottom;
+      const path = selected ? selectedCrosses : normalCrosses;
+      const x = offsetX + (column + 0.5) * cell;
+      const y = offsetY + (row + 0.5) * cell;
+      path.moveTo(x - arm, y);
+      path.lineTo(x + arm, y);
+      path.moveTo(x, y - arm);
+      path.lineTo(x, y + arm);
+    }
+  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.stroke(normalCrosses);
+  ctx.strokeStyle = "#ffe45c";
+  ctx.stroke(selectedCrosses);
+
+  ctx.fillStyle = "#0a0e14";
+  ctx.font = `${Math.max(8, Math.floor(cell * 0.4))}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const label of labels) {
+    ctx.fillText(label.text, label.x, label.y);
+  }
+
+  if (selection) {
+    const x = offsetX + selection.left * cell;
+    const y = offsetY + selection.top * cell;
+    const w = (selection.right - selection.left + 1) * cell;
+    const h = (selection.bottom - selection.top + 1) * cell;
     ctx.strokeStyle = drag.rightButton ? "rgba(255,90,90,0.7)" : "rgba(120,180,255,0.7)";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(x, y, w, h);
     ctx.setLineDash([]);
   }
+}
+
+function getSelectionBounds(drag, cell, offsetX, offsetY) {
+  const start = pixelToCell(drag.startX, drag.startY, cell, offsetX, offsetY);
+  const end = pixelToCell(drag.currentX, drag.currentY, cell, offsetX, offsetY);
+  return {
+    left: Math.min(start.x, end.x),
+    right: Math.max(start.x, end.x),
+    top: Math.min(start.y, end.y),
+    bottom: Math.max(start.y, end.y),
+  };
 }
 
 function pixelToCell(x, y, cell, offsetX, offsetY) {

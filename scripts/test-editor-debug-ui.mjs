@@ -10,7 +10,7 @@ const cache=path.join(process.env.LOCALAPPDATA,'ms-playwright');
 const chrome=(await readdir(cache)).filter(n=>/^chromium-\d+$/.test(n)).sort().at(-1);
 const output=path.join(root,'.build/editor-debug-ui');await mkdir(output,{recursive:true});
 const server=await createServer({
-  root,
+  root,cacheDir:path.join(output,'vite-cache'),
   optimizeDeps:{entries:['tests/ui/catalog-library-harness.html']},
   server:{host:'127.0.0.1',port:20000+Math.floor(Math.random()*30000),hmr:false,watch:null},
 });await server.listen();
@@ -44,7 +44,14 @@ await context.addInitScript(()=>{
     validateRankGameEditor:async()=>({data:{valid:true}}),
     createEditorPreparation:async request=>{window.fixture.requests.push(['prepare',clone(request)]);state={engineState:'PREPARING',sessionId:'session-'+(++sequence),preparation:{sessionId:'session-'+sequence,options:clone(request),participants:[]},queueSummary:{waiting:[]}};return ret();},
     updatePreparation:async(id,patch)=>{window.fixture.requests.push(['update',id,patch]);state.playerAccesses=patch.tokenList.map(uid=>({member:{id:Number(uid),phone:'13800000000',name:'测试会员'},access:{uid,bindingId:1,status:'READY',durationMinutes:60,remainingSeconds:3600}}));return ret();},
-    confirmPreparation:async id=>{window.fixture.requests.push(['confirm',id]);state={...state,engineState:'RUNNING',preparation:null,gameTime:{mode:'LIMITED',remainingMillis:60000},gameplay:{score:2,life:3,memberPoints:10}};return ret();},
+    confirmPreparation:async id=>{
+      window.fixture.requests.push(['confirm',id]);
+      if(window.fixture.deferConfirm)await new Promise(resolve=>window.fixture.resolveConfirm=resolve);
+      if(window.fixture.failConfirm)throw Error('启动失败');
+      state={...state,engineState:window.fixture.confirmStarting?'STARTING':'RUNNING',preparation:null,
+        gameTime:{mode:'LIMITED',remainingMillis:60000},gameplay:{score:2,life:3,memberPoints:10}};
+      return ret();
+    },
     cancelPreparation:async id=>{window.fixture.requests.push(['cancel',id]);state={engineState:'IDLE',queueSummary:{waiting:[]}};return ret();},
     sendDebugCommand:async request=>{window.fixture.requests.push(['command',clone(request)]);if(request.command==='endgame'){if(window.fixture.failStop)throw Error('停止失败');state={engineState:'STOPPED',sessionId:state.sessionId,terminationReason:'MANUAL_STOP',queueSummary:{waiting:[]}};}
       else if(request.command==='endgameandidle' && request.sessionId===state.sessionId){
@@ -52,6 +59,8 @@ await context.addInitScript(()=>{
         window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}});
       }else if(request.command==='idleaftercompletion' && request.sessionId===state.sessionId && state.engineState==='STOPPED'){
         window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}});
+      }else if(request.command==='switchlevel'){
+        state={...state,engineState:'STARTING',currentStageIndex:request.levelIndex};
       }else if(request.command==='pause')state.engineState='PAUSED';else if(request.command==='resume')state.engineState='RUNNING';return ret();},
     enterGameFlow:async()=>{window.fixture.requests.push(['game-flow']);return ret();},
   };
@@ -158,6 +167,74 @@ try{
     await page.screenshot({path:path.join(output,'调试结束提示.png')});
     await button('退出调试，返回编辑').click();
   });
+  await check('等待开局时四个按钮显示旋转齿轮，运行、取消或失败后清理',async()=>{
+    await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
+    const game=await page.evaluate(()=>window.fixture.simple);
+    await mount('EditorDebugWorkspace',{game});
+    await page.waitForFunction(()=>!window.getComponentSetup().busy);
+    const gear=page.locator('.debug-startup-gear');
+    const assertGears=async()=>{
+      await gear.first().waitFor();
+      assert.equal(await gear.count(),4);
+      assert.equal(await gear.first().evaluate(node=>getComputedStyle(node).animationIterationCount),'infinite');
+      for(const label of ['开始游戏','结束游戏','暂停','重新开始']){
+        assert.equal(await button(label).locator(':scope > .debug-startup-gear:first-child').count(),1);
+      }
+    };
+
+    await page.evaluate(()=>Object.assign(window.fixture,{deferConfirm:true,confirmStarting:true}));
+    await button('开始游戏').click();
+    await assertGears();
+    await page.waitForFunction(()=>typeof window.fixture.resolveConfirm==='function');
+    await page.evaluate(()=>{window.fixture.deferConfirm=false;window.fixture.resolveConfirm();});
+    await button('结束游戏').waitFor();
+    await page.waitForFunction(()=>window.getComponentSetup().state.engineState==='STARTING');
+    await assertGears();
+    await page.evaluate(async()=>window.fixture.update({...((await window.ledGame.gameState()).data),engineState:'RUNNING'}));
+    await gear.first().waitFor({state:'detached'});
+    await button('结束游戏').click();
+
+    await button('开始游戏').click();
+    await assertGears();
+    await button('结束游戏').click();
+    await gear.first().waitFor({state:'detached'});
+
+    await page.evaluate(()=>Object.assign(window.fixture,{confirmStarting:false,failConfirm:true}));
+    await button('开始游戏').click();
+    await page.getByRole('alert').filter({hasText:'启动失败'}).waitFor();
+    assert.equal(await gear.count(),0);
+    await page.evaluate(()=>window.fixture.failConfirm=false);
+    await button('退出调试，返回编辑').click();
+  });
+
+  await check('调试时间限制随关卡更新，Rank 颜色后显示玩家编号并可连续跳关',async()=>{
+    await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
+    const game=await page.evaluate(()=>window.fixture.rank);
+    const baseLevel=game.levels[0];
+    await mount('EditorDebugWorkspace',{game:{...game,globalTimeLimit:true,globalTimeLimitValue:120,
+      levels:[{...baseLevel,durationSeconds:25},{...baseLevel,durationSeconds:35},{...baseLevel,durationSeconds:45}]}});
+    const time=label=>page.getByText(label,{exact:true}).locator('xpath=following-sibling::dd[1]');
+    assert.match(await time('总时间限制').innerText(),/^120\s*秒$/);
+    assert.match(await time('时间限制').innerText(),/^25\s*秒$/);
+    await button('开始游戏').click();
+    await page.evaluate(async()=>window.fixture.update({...((await window.ledGame.gameState()).data),
+      currentStageIndex:0,gameplay:{players:[
+        {playerNumber:1,color:'#f00',score:0},{playerNumber:2,color:'#0f0',score:0},
+      ]}}));
+    assert.equal(await page.locator('.debug-player i + span').count(),2);
+    assert.match(await page.locator('.debug-player i + span').first().innerText(),/^玩家1/);
+    assert.match(await page.locator('.debug-player i + span').last().innerText(),/^玩家2/);
+    await page.locator('[data-debug-level="1"]').click();
+    assert.match(await time('时间限制').innerText(),/^35\s*秒$/);
+    await page.locator('[data-debug-level="2"]').click();
+    assert.match(await time('时间限制').innerText(),/^45\s*秒$/);
+    assert.deepEqual((await page.evaluate(()=>window.fixture.requests))
+      .filter(([kind,request])=>kind==='command' && request.command==='switchlevel')
+      .slice(-2).map(([,request])=>request.levelIndex),[1,2]);
+    await button('结束游戏').click();
+    await button('退出调试，返回编辑').click();
+  });
+
   await check('自动高亮下一关、显示本关剩余生命和零值、末关失败后恢复16×36待机动画',async()=>{
     await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
     const game=await page.evaluate(()=>window.fixture.simple);

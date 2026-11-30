@@ -106,7 +106,7 @@ async function deleteLevel(index){
   const target=levels.value[index];
   if(!canSave.value||draggingLevelIndex.value!==null||!target||levels.value.length<2)return;
   const originalDocument=document.value;
-  if(!await confirmAction(t('rank.deleteLevelConfirm',{name:target.label})))return;
+  if(!await confirmAction(t('rank.deleteLevelConfirm',{name:target.label}), { deletion: true }))return;
   if(!isConfirmationCurrent()||document.value!==originalDocument||levels.value[index]!==target||!canSave.value||levels.value.length<2)return;
   const result=deleteLevelAt(levels.value,index,activeLevelIndex.value);
   rangeDrafts.delete(target);document.value.levels=result.levels;activeLevelIndex.value=result.activeIndex;
@@ -277,7 +277,7 @@ function goBack(){emit('back');}
     <GameWiringDialog v-if="wiringPageMounted" v-show="editorPage==='wiring'" ref="wiringPageRef" embedded class="rank-wiring-page" :wiring="document?.wiringData" :width="document.siteSizeWidth" :height="document.siteSizeHeight" :saving="busy==='save'" />
     <MediaPickerDialog v-if="mediaPicker" :accept="mediaPicker.accept" :current-value="pickerValue(mediaPicker)" :title="mediaPicker.label" @cancel="mediaPicker=null" @select="applyMedia" />
   </section>
-  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message"
+  <ConfirmationDialog v-if="confirmation" :key="confirmation.id" :request-id="confirmation.id" :message="confirmation.message" :deletion="confirmation.deletion"
     @accept="resolveConfirmation(true, $event)" @cancel="resolveConfirmation(false, $event)" />
 </template>
 

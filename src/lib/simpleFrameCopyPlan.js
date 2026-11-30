@@ -14,9 +14,6 @@ export function createWholeFrameCopyPlan(mode, currentIndex, frameCount) {
 
   if (mode === "next") {
     const targetIndex = sourceIndex + 1;
-    if (targetIndex < count) {
-      return { targetIndices: [targetIndex], overwriteIndices: [targetIndex], createIndex: null };
-    }
     return { targetIndices: [targetIndex], overwriteIndices: [], createIndex: targetIndex };
   }
 

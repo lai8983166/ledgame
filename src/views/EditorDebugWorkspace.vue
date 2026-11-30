@@ -42,8 +42,14 @@ const launchPayload=()=>debugLaunchPayload(props.game,{...options,skipGameStartA
 const blank=()=>Array.from({length:props.game.siteSizeHeight},()=>Array.from({length:props.game.siteSizeWidth},()=>({r:0,g:0,b:0})));
 const pixels=ref(blank());
 const active=computed(()=>sessionId.value && state.value.sessionId===sessionId.value && ['STARTING','RUNNING','SETTLING','PAUSED'].includes(state.value.engineState));
+const launchRequestPending=ref(false);
+const startupInProgress=ref(false);
+const levelOpening=ref(false);
+const showStartupGear=computed(()=>startupInProgress.value || (launchRequestPending.value && !active.value));
 const startingStandby=computed(()=>active.value && state.value.startingStandby===true);
-const canSwitchLevel=computed(()=>active.value && ['RUNNING','PAUSED'].includes(state.value.engineState));
+const canSwitchLevel=computed(()=>active.value && (state.value.engineState==='RUNNING'
+  || (state.value.engineState==='PAUSED' && !startupInProgress.value)
+  || (levelOpening.value && startupInProgress.value)));
 const levelList=computed(()=>props.game.levels || []);
 const levelChoiceDisabled=computed(()=>busy.value || !!preparation.value || (active.value && !canSwitchLevel.value));
 const preparation=computed(()=>state.value.preparation?.sessionId===sessionId.value?state.value.preparation:null);
@@ -54,11 +60,24 @@ const completedSession=ref(null);
 const gameplay=computed(()=>state.value.gameplay || (state.value.engineState==='IDLE' && completedSession.value?.gameplay) || {});
 const selectedLevelIndex=computed(()=>active.value && Number.isInteger(state.value.currentStageIndex)
   ? state.value.currentStageIndex : options.startLevel-1);
+const stageOption=computed(()=>normalizeLevelOption(levelList.value[selectedLevelIndex.value]?.option));
+const globalTimeLimit=computed(()=>props.game.globalTimeLimit
+  ? t('touch.secondsCount',{value:props.game.globalTimeLimitValue}) : t('editorDebug.unlimited'));
+const stageTimeLimit=computed(()=>{
+  const level=levelList.value[selectedLevelIndex.value];
+  if(!level)return '—';
+  if(props.game.type==='rank')return level.durationSeconds>0
+    ? t('touch.secondsCount',{value:level.durationSeconds}) : t('editorDebug.unlimited');
+  const {timeLimitMode,timeLimitValue}=stageOption.value;
+  if(timeLimitMode==='CYCLE_COUNT')return t('touch.cycleCount',{value:timeLimitValue});
+  if(timeLimitMode==='CYCLE_SECONDS')return t('touch.secondsCount',{value:timeLimitValue});
+  return t('editorDebug.unlimited');
+});
 const stageLife=computed(()=>{
   const index=selectedLevelIndex.value;
   const level=levelList.value[index];
   if(props.game.type==='rank' || !level)return '—';
-  const option=normalizeLevelOption(level.option);
+  const option=stageOption.value;
   if(option.lifeLimitMode==='UNLIMITED')return t('editorDebug.unlimited');
   const live=state.value.gameplay;
   if(active.value && !startingStandby.value && state.value.engineState!=='STARTING' && live?.levelIndex===index && live.stageLife!=null)return live.stageLife;
@@ -82,6 +101,9 @@ function apply(result){
   const data=result?.data || result;
   if(!alive || !data || (sessionId.value && data.sessionId!==sessionId.value && !isDebugRuntimeAvailable(data)))return;
   if(state.value.engineState==='IDLE' && data.sessionId && completedSession.value?.sessionId===data.sessionId)return;
+  startupInProgress.value=data.sessionId===sessionId.value && Boolean(sessionId.value)
+    && (data.engineState==='STARTING' || (data.engineState==='PAUSED' && startupInProgress.value));
+  if(!startupInProgress.value)levelOpening.value=false;
   state.value=data;
   if(data.gameTime)lastGameTime.value=data.gameTime;
   if(active.value && !startingStandby.value && (pixels.value.length!==props.game.siteSizeHeight || pixels.value[0]?.length!==props.game.siteSizeWidth))pixels.value=blank();
@@ -109,11 +131,26 @@ async function prepare(payload=launchPayload()){
   if(!sessionId.value)throw new Error('editorDebug.prepareFailed');
   lastGameTime.value=null;completedSession.value=null;apply(result);
 }
-async function start(){const needsScan=await action(async()=>{
-  if(!preparation.value)await prepare();
-  if(options.launchMethod==='wristband'&&!enough.value)return true;
-  apply(await api.confirmPreparation(sessionId.value));startedOnce.value=true;
-});if(needsScan)await openScan();}
+async function launch(fn){
+  const needsScan=await action(async()=>{
+    launchRequestPending.value=true;
+    try {
+      await fn();
+      if(!enough.value)return true;
+      apply(await api.confirmPreparation(sessionId.value));
+      startedOnce.value=true;
+    } catch (error) {
+      startupInProgress.value=false;
+      throw error;
+    } finally {
+      launchRequestPending.value=false;
+    }
+  });
+  if(needsScan)await openScan();
+}
+async function start(){
+  await launch(async()=>{if(!preparation.value)await prepare();});
+}
 async function endGame(){
   await action(async()=>{
     const ending=state.value;
@@ -142,12 +179,19 @@ async function cleanup(){
   if(!isDebugRuntimeAvailable(after))throw new Error('editorDebug.cleanupFailed');
   sessionId.value=null;scanOpen.value=false;scanBuffer='';
 }
-async function restart(){const needsScan=await action(async()=>{const payload=launchPayload();await cleanup();await prepare(payload);if(enough.value){apply(await api.confirmPreparation(sessionId.value));startedOnce.value=true;}else return true;});if(needsScan)await openScan();}
+async function restart(){
+  await launch(async()=>{
+    const payload=launchPayload();
+    await cleanup();
+    await prepare(payload);
+  });
+}
 async function selectLevel(index){
   if(levelChoiceDisabled.value || !Number.isInteger(index) || index<0 || index>=levelList.value.length)return;
   if(canSwitchLevel.value){
     await action(async()=>{
       apply(await api.sendDebugCommand({command:'switchlevel',sessionId:sessionId.value,levelIndex:index}));
+      levelOpening.value=startupInProgress.value;
       options.startLevel=index+1;
     });
   }else options.startLevel=index+1;
@@ -204,16 +248,18 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
         <label><span>{{t('editorDebug.failurePolicy')}}</span><select v-model="options.stageFailurePolicy" :disabled="busy || active || !!preparation"><option value="NEXT_STAGE">{{t('editorDebug.nextLevel')}}</option><option value="END_GAME">{{t('rank.endGame')}}</option><option value="RETRY">{{t('rank.retry')}}</option></select></label>
         <div v-if="options.launchMethod==='wristband'" class="debug-participants"><button class="soft-button" :disabled="busy || active || enough" @click="scan">{{t('editorDebug.scan')}}</button><p>{{participants.length}} / {{options.userCount}}</p><p v-for="player in participants" :key="player.access.uid">{{player.member?.name}} · {{player.access.uid}}<br/>{{t('editorDebug.balance')}} {{playerAccessRemainingSeconds(player,balanceNow) ?? '—'}}s</p><small>{{t('editorDebug.balanceHint')}}</small></div>
         <div class="debug-workspace-actions">
-          <button class="action-button primary" :disabled="busy || active" @click="start">{{t('editorDebug.start')}}</button>
-          <button class="soft-button" :disabled="busy || !active" @click="endGame">{{t('rank.endGame')}}</button>
-          <button class="soft-button" :disabled="busy || !active" @click="command(state.engineState==='PAUSED'?'resume':'pause')">{{t(state.engineState==='PAUSED'?'editorDebug.resume':'editorDebug.pause')}}</button>
-          <button class="soft-button" :disabled="busy || !sessionId" @click="restart">{{t('editorDebug.restart')}}</button>
+          <button class="action-button primary" :disabled="busy || active" @click="start"><span v-if="showStartupGear" class="debug-startup-gear" aria-hidden="true">⚙</span>{{t('editorDebug.start')}}</button>
+          <button class="soft-button" :disabled="busy || !active" @click="endGame"><span v-if="showStartupGear" class="debug-startup-gear" aria-hidden="true">⚙</span>{{t('rank.endGame')}}</button>
+          <button class="soft-button" :disabled="busy || !active" @click="command(state.engineState==='PAUSED'?'resume':'pause')"><span v-if="showStartupGear" class="debug-startup-gear" aria-hidden="true">⚙</span>{{t(state.engineState==='PAUSED'?'editorDebug.resume':'editorDebug.pause')}}</button>
+          <button class="soft-button" :disabled="busy || !sessionId" @click="restart"><span v-if="showStartupGear" class="debug-startup-gear" aria-hidden="true">⚙</span>{{t('editorDebug.restart')}}</button>
         </div>
         <p v-if="error" class="error-line" role="alert">{{error}}</p><p v-if="hardwareWarning" class="error-line">{{hardwareWarning}}</p>
         <dl><dt>{{t('editorDebug.score')}}</dt><dd>{{gameplay.score ?? '—'}}</dd><dt>{{t('editorDebug.life')}}</dt><dd>{{stageLife}}</dd><dt>{{t('editorDebug.points')}}</dt><dd>{{gameplay.memberPoints ?? '—'}}</dd><dt>{{t('editorDebug.time')}}</dt><dd>{{countdown}}</dd>
+          <dt>{{t('editorDebug.globalTimeLimit')}}</dt><dd>{{globalTimeLimit}}</dd>
+          <dt>{{t('editorDebug.stageTimeLimit')}}</dt><dd>{{stageTimeLimit}}</dd>
           <template v-if="game.type==='default'"><dt>{{t('globalConfig.lifeMode')}}</dt><dd>{{t(game.globalLifeLimit ? 'globalConfig.challenge' : 'globalConfig.entertainment')}}</dd></template>
         </dl>
-        <article v-for="player in gameplay.players || []" :key="player.playerNumber" class="debug-player"><i :style="{background:player.color || '#888'}"></i><span>{{player.playerNumber}} · {{player.totalScore ?? player.score}} / {{t('editorDebug.points')}} {{player.memberPoints ?? 0}}</span></article>
+        <article v-for="player in gameplay.players || []" :key="player.playerNumber" class="debug-player"><i :style="{background:player.color || '#888'}"></i><span>{{game.type==='rank' ? t('editorDebug.playerNumber',{number:player.playerNumber}) : player.playerNumber}} · {{player.totalScore ?? player.score}} / {{t('editorDebug.points')}} {{player.memberPoints ?? 0}}</span></article>
         <p v-if="state.terminationReason || completedSession">{{t('editorDebug.finished')}}</p>
       </aside>
       <div class="debug-workspace-rgb"><DebugLightBoard :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
@@ -240,6 +286,8 @@ h1{font-size:24px;margin:0}
 .debug-workspace-controls label span{min-width:0;overflow-wrap:anywhere}
 .debug-workspace-controls input,.debug-workspace-controls select{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .debug-workspace-actions{display:flex;gap:8px;flex-wrap:wrap}
+.debug-startup-gear{display:inline-block;margin-inline-end:6px;line-height:1;animation:debug-startup-spin 1s linear infinite}
+@keyframes debug-startup-spin{to{transform:rotate(360deg)}}
 .debug-level-section{margin:0 0 16px}
 .debug-level-section h2{font-size:16px;margin:0 0 8px}
 .debug-level-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;max-height:230px;overflow:auto;padding:2px}
