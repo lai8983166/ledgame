@@ -34,6 +34,9 @@ await page.addInitScript(() => {
   window.fixture = { simple, rank, reads: [], writes: [], makeDraft };
   window.appLanguage = { get: async () => 'zh-CN', onChanged: () => () => {} };
   window.ledGame = {
+    windowKind: 'main',
+    activationStatus: async () => ({ data: { activated: true } }),
+    state: async () => ({ data: { engineState: 'IDLE' } }),
     getGameEditor: async id => { window.fixture.reads.push(id); return { data: structuredClone(simple) }; },
     getRankGameEditor: async id => { window.fixture.reads.push(id); return { data: structuredClone(rank) }; },
     newGameDraft: async family => ({ data: { ...makeDraft(family === 'ranked'), mode: window.fixture.draftMode || '[1]' } }),
@@ -48,8 +51,30 @@ await page.addInitScript(() => {
 });
 const mount = (name, props = {}) => page.evaluate(([name, props]) => window.mountComponent(name, props), [name, props]);
 const check = async (name, fn) => { await fn(); passed.push(name); console.log('通过：' + name); };
-const globalName = () => page.locator('.global-config-field').filter({ has: page.locator('.global-config-label').filter({ hasText: /^名称$/ }) }).locator('input');
-const closeGlobal = async () => { await page.locator('.global-config-actions button').filter({ hasText: /^取消$/ }).click(); await page.locator('.global-config-dialog').waitFor({ state: 'hidden' }); };
+const button = name => page.getByRole('button', { name, exact: true });
+const creation = page.getByRole('dialog', { name: '选择游戏类型', exact: true });
+const catalogCreate = page.locator('.catalog-toolbar').getByRole('button', { name: '新建游戏', exact: true });
+const globalPage = page.locator('.global-config-page');
+const globalName = globalPage.locator('.global-config-field').filter({
+  has: page.locator('.global-config-label').filter({ hasText: /^名称$/ }),
+}).locator('input');
+async function openCatalog(menuItem) {
+  await mount('App');
+  await page.getByTestId('game-menu-button').click();
+  await page.getByRole('menuitem', { name: menuItem, exact: true }).click();
+}
+async function assertDraftConfiguration(name) {
+  await globalPage.waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await button('保存').count(), 1);
+  assert.equal(await globalName.inputValue(), 'Draft');
+  await globalName.fill(name);
+  await page.locator('.level-sequence-row .sequence-pill').first().click();
+  await globalPage.waitFor({ state: 'hidden' });
+  await button('全局配置').click();
+  assert.equal(await globalName.inputValue(), name);
+  assert.deepEqual(await page.evaluate(() => window.fixture.writes), []);
+}
 try {
   await page.goto(`http://127.0.0.1:${http.address().port}/tests/ui/catalog-library-harness.html`);
   await page.waitForFunction(() => window.mountComponent);
@@ -106,44 +131,45 @@ try {
     await copy.click();
     assert.deepEqual(await frameData(), [[7, ['source', 0]], [7, ['source', 1]], [3, ['original-next', 0]], [3, ['original-next', 0]]]);
   });
-  for (const mode of ['[1]', '[2]', '[3]']) await check(`${mode} 新建入口只弹一次配置，取消和保存均不创建游戏`, async () => {
-    await page.evaluate(mode => { window.fixture.draftMode = mode; }, mode);
-    await mount('App');
-    await page.evaluate(() => { window.getComponentSetup().selectGameSection('list'); });
-    await page.getByRole('button', { name: '新建游戏', exact: true }).click();
-    await page.locator('.game-creation-dialog footer .primary').click();
-    await page.locator('.global-config-dialog').waitFor();
-    assert.equal(await globalName().inputValue(), 'Draft');
-    await globalName().fill('取消的草稿名称'); await closeGlobal();
-    await page.getByRole('button', { name: '全局配置', exact: true }).click();
-    assert.equal(await globalName().inputValue(), 'Draft');
-    await globalName().fill('本地草稿');
-    await page.locator('.global-config-actions .primary').click();
-    await page.locator('.global-config-dialog').waitFor({ state: 'hidden' });
-    await page.locator('.editor-save-toast').waitFor();
+  await check('游戏列表新建入口打开类型选择，取消不进入草稿', async () => {
+    await openCatalog('游戏列表');
+    await catalogCreate.click();
+    await creation.getByRole('button', { name: '取消', exact: true }).click();
+    await creation.waitFor({ state: 'hidden' });
+    assert.equal(await globalPage.count(), 0);
     assert.deepEqual(await page.evaluate(() => window.fixture.writes), []);
-    assert.deepEqual(await page.evaluate(() => window.fixture.reads), [1]);
-    await page.getByRole('button', { name: '全局配置', exact: true }).click();
-    assert.equal(await globalName().inputValue(), '本地草稿'); await closeGlobal();
   });
-  await check('Rank 新建入口自动弹配置，取消不修改草稿，普通编辑不弹配置', async () => {
-    await mount('App'); await page.evaluate(() => window.getComponentSetup().selectGameSection('list'));
-    await page.getByRole('button', { name: '新建游戏', exact: true }).click();
-    await page.locator('.game-creation-dialog').getByRole('button', { name: /排位赛/ }).click();
-    await page.locator('.game-creation-dialog footer .primary').click();
-    await page.locator('.global-config-dialog').waitFor();
-    await globalName().fill('不保存'); await closeGlobal();
-    await page.getByRole('button', { name: '全局配置', exact: true }).click();
-    assert.equal(await globalName().inputValue(), 'Draft');
-    await globalName().fill('Rank 本地草稿'); await page.locator('.global-config-actions .primary').click();
-    await page.locator('.global-config-dialog').waitFor({ state: 'hidden' });
-    assert.deepEqual(await page.evaluate(() => window.fixture.writes), []);
-    for (const component of ['SimpleGameEditorView', 'RankGameEditorView']) {
-      await mount(component, { gameId: component === 'SimpleGameEditorView' ? 1 : 2 });
-      await page.waitForFunction(() => window.getComponentSetup()?.document && !window.getComponentSetup()?.loading && !window.getComponentSetup()?.busyAction);
-      assert.equal(await page.locator('.global-config-dialog').count(), 0);
+  for (const mode of ['[1]', '[2]', '[3]']) await check(
+    mode + ' 新建 Simple 首先显示全局配置，切换关卡保留草稿',
+    async () => {
+      await page.evaluate(mode => { window.fixture.draftMode = mode; }, mode);
+      await openCatalog('游戏列表');
+      const readsBefore = await page.evaluate(() => window.fixture.reads);
+      await catalogCreate.click();
+      await creation.getByRole('button', { name: '新建游戏', exact: true }).click();
+      await page.locator('.simple-editor-fit-shell.ready').waitFor();
+      await assertDraftConfiguration('Simple 本地草稿');
+      assert.deepEqual(await page.evaluate(() => window.fixture.reads), readsBefore);
+    },
+  );
+  await check('分类内新建 Rank 首先显示全局配置，普通编辑直接进入关卡', async () => {
+    await openCatalog('首页');
+    await page.locator('.game-category-card-main').filter({ hasText: '娱乐挑战' }).click();
+    await page.getByRole('heading', { name: '娱乐挑战', level: 1, exact: true }).waitFor();
+    await catalogCreate.click();
+    await creation.getByRole('button', { name: /排位赛/ }).click();
+    await creation.getByRole('button', { name: '新建游戏', exact: true }).click();
+    await page.locator('.rank-editor').waitFor();
+    await assertDraftConfiguration('Rank 本地草稿');
+    for (const [component, gameId, levelPage] of [
+      ['SimpleGameEditorView', 1, '.editor-level-page'],
+      ['RankGameEditorView', 2, '.rank-config-editor'],
+    ]) {
+      await mount(component, { gameId });
+      await page.locator(levelPage).waitFor();
+      assert.equal(await globalPage.count(), 0);
     }
-    await page.screenshot({ path: path.join(output, '普通编辑不弹配置.png') });
+    await page.screenshot({ path: path.join(output, '普通编辑直接进入关卡.png') });
   });
   assert.deepEqual(errors, []);
 } catch (error) {

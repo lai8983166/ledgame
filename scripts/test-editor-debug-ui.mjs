@@ -309,17 +309,14 @@ try{
     for(const [width,height] of [[1366,768],[1920,1080],[2560,1440]]){
       await page.setViewportSize({width,height});await page.waitForTimeout(100);
       const canvas=await page.locator('canvas').boundingBox();assert.ok(canvas.y+canvas.height<=height,JSON.stringify(canvas));
-      const expectedHeight=await page.evaluate(async()=>{
+      const originalHeight=await page.evaluate(async()=>{
         const {buildPixelLightPreview}=await import('/src/lib/pixelLightLayout.js');
-        const pixels=window.getComponentSetup().pixels;
-        const {floor,canvasWidth,canvasHeight}=buildPixelLightPreview({},pixels[0].length,pixels.length);
+        const {floor,canvasWidth,canvasHeight}=buildPixelLightPreview({},16,36);
         const host=document.querySelector('.debug-light-board').getBoundingClientRect();
-        const width=host.width-12,height=host.height-12;
-        const originalScale=Math.min(width/canvasWidth,height/canvasHeight);
-        const margin=Math.min(20,host.width*.1,host.height*.1);
-        return floor.height*Math.min(1.5*originalScale,(width-2*margin)/floor.width,(height-2*margin)/floor.height);
+        return floor.height*Math.min((host.width-12)/canvasWidth,(host.height-12)/canvasHeight);
       });
-      assert.ok(Math.abs(canvas.height-expectedHeight)<1,JSON.stringify({canvas,expectedHeight}));
+      assert.ok(canvas.height>originalHeight && canvas.height<=originalHeight*1.5+1,JSON.stringify({canvas,originalHeight}));
+      assert.ok(Math.abs(canvas.width/16-canvas.height/36)<0.1,JSON.stringify(canvas));
       const controls=await page.locator('.debug-workspace-controls').boundingBox();
       assert.ok(controls.width>=420,JSON.stringify({width,controls}));
       for(const input of await page.locator('.debug-workspace-controls label input, .debug-workspace-controls label select').all()){
@@ -434,13 +431,20 @@ try{
   await check('同场地RGB矩阵有无符号灯及Simple/Rank视觉尺寸一致',async()=>{
     const simple=await page.evaluate(()=>window.fixture.simple),rank=await page.evaluate(()=>window.fixture.rank);
     const layout={form:{open:1,topWallPixelLightNum:1,rightWallPixelLightNum:1,bottomWallPixelLightNum:1,leftWallPixelLightNum:1}};
+    const denseLayout={form:{open:1,topWallPixelLightNum:16,rightWallPixelLightNum:36,bottomWallPixelLightNum:16,leftWallPixelLightNum:36}};
+    const fixtures=[
+      ['simple-no-lights',simple,undefined,0],
+      ['simple-lights',simple,layout,4],
+      ['simple-dense-lights',simple,denseLayout,104],
+      ['rank-no-lights',rank,undefined,0],
+    ];
     for(const [width,height] of [[1366,768],[1920,1080],[1280,600]]){
       await page.setViewportSize({width,height});const boxes=[];
-      for(const [name,game] of [['simple-no-lights',{...simple,commonConfig:{}}],['simple-lights',{...simple,commonConfig:{pixelLightWiring:layout}}],['rank-no-lights',{...rank,commonConfig:{}}]]){
+      for(const [name,game,pixelLightWiring,lightCount] of fixtures){
         await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
-        await mount('EditorDebugWorkspace',{game:{...game,siteSizeWidth:16,siteSizeHeight:36}});await page.waitForTimeout(150);
+        await mount('EditorDebugWorkspace',{game:{...game,commonConfig:{pixelLightWiring},siteSizeWidth:16,siteSizeHeight:36}});await page.waitForTimeout(150);
         const box=await page.locator('.debug-workspace-rgb canvas').boundingBox();boxes.push(box);
-        assert.equal(await page.locator('.debug-symbol-light').count(),name==='simple-lights'?4:0);
+        assert.equal(await page.locator('.debug-symbol-light').count(),lightCount);
         if(width===1366)await page.screenshot({path:path.join(output,`统一矩阵-${name}.png`)});
       }
       for(const box of boxes.slice(1))for(const key of ['width','height','x','y'])assert.ok(Math.abs(box[key]-boxes[0][key])<1,JSON.stringify({width,height,boxes}));

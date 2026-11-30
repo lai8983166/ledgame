@@ -2,7 +2,7 @@
 import {computed, ref, onMounted, onBeforeUnmount} from 'vue';
 import {useI18n} from 'vue-i18n';
 import DebugLedCanvas from './DebugLedCanvas.vue';
-import {debugPeripheralBoard} from '../lib/debugPeripheralLights.js';
+import {debugPeripheralBoard,debugPeripheralMarkerLimit} from '../lib/debugPeripheralLights.js';
 import {buildPixelLightPreview} from '../lib/pixelLightLayout.js';
 const props=defineProps({pixels:{type:Array,required:true},layout:Object,runtime:Object,hoverCell:Object,disabled:Boolean});
 const emit=defineEmits(['cell-click','hover-cell','clear-hover','circle-click']);
@@ -21,13 +21,13 @@ const baseMargin=computed(()=>{
   const {floor}=geometry.value;
   return Math.max(0,Math.min(44,(size.value.width-12-floor.width*baseScale.value)/2,(size.value.height-12-floor.height*baseScale.value)/2));
 });
-const baseDiameter=light=>Math.min(18,light.markerSize*baseScale.value,baseMargin.value*.42);
+const baseDiameter=markerSize=>Math.min(18,markerSize*baseScale.value,baseMargin.value*.42);
 const lightMargin=computed(()=>{
-  const largest=Math.max(0,...(board.value?.lights || []).map(baseDiameter));
-  // A pair of doubled markers fits in two equal lanes with their original clearance.
+  // Reserve two lanes for the largest supported marker on every board.
+  const largest=baseDiameter(debugPeripheralMarkerLimit(geometry.value.cellSize));
   return Math.max(baseMargin.value,largest*2/.42);
 });
-const wallGap=computed(()=>board.value ? lightMargin.value*.2 : 0);
+const wallGap=computed(()=>lightMargin.value*.2);
 const sceneMargin=computed(()=>lightMargin.value+wallGap.value);
 const scale=computed(()=>{
   const {floor}=geometry.value;
@@ -36,7 +36,7 @@ const scale=computed(()=>{
 });
 const sceneStyle=computed(()=>({width:`${geometry.value.floor.width*scale.value+2*sceneMargin.value}px`,height:`${geometry.value.floor.height*scale.value+2*sceneMargin.value}px`}));
 const floorStyle=computed(()=>({left:`${sceneMargin.value}px`,top:`${sceneMargin.value}px`,width:`${geometry.value.floor.width*scale.value}px`,height:`${geometry.value.floor.height*scale.value}px`}));
-const diameterFor=light=>scale.value>0 ? Math.min(2*baseDiameter(light),light.wallSpacing*scale.value*.96) : 0;
+const diameterFor=light=>scale.value>0 ? Math.min(2*baseDiameter(light.markerSize),light.wallSpacing*scale.value*.96) : 0;
 const wallFrames=computed(()=>{
   if(!board.value)return [];
   const floor=geometry.value.floor,margin=sceneMargin.value,depth=lightMargin.value;

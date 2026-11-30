@@ -1,5 +1,9 @@
 import {normalizePixelLightWiring, buildPixelLightPreview, PIXEL_LIGHT_WALLS} from './pixelLightLayout.js';
 
+export function debugPeripheralMarkerLimit(cellSize) {
+  return Math.min(14, cellSize * 1.2);
+}
+
 // Runtime positions win over editor data: a running game owns a frozen layout.
 export function debugPeripheralBoard(savedLayout, runtime, width, height) {
   let layout = normalizePixelLightWiring(savedLayout);
@@ -26,7 +30,7 @@ export function debugPeripheralBoard(savedLayout, runtime, width, height) {
     const count = layout.form[PIXEL_LIGHT_WALLS[light.wall].formKey];
     const spacing = count > 1 ? ((light.wall % 2 ? wall.height : wall.width) + preview.cellSize) / (count + 1) : Infinity;
     const pairSpacing = Math.max(Math.abs(light.symbol.x-light.circle.x), Math.abs(light.symbol.y-light.circle.y));
-    const markerSize = Math.min(14, preview.cellSize * 1.2, spacing * .78, pairSpacing * .78);
+    const markerSize = Math.min(debugPeripheralMarkerLimit(preview.cellSize), spacing * .78, pairSpacing * .78);
     return {...light, markerSize, wallSpacing:spacing, sequenceIndex:state?.sequenceIndex ?? chain.findIndex(row => row.wall===light.wall && row.idx===light.idx),
       phase:state?.phase || 'OFF', remaining:state?.remaining ?? 0};
   });
