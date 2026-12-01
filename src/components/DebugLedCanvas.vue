@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { debugLedGrid, fitDebugLedGrid, debugLedCellAt } from "../lib/debugLedGeometry.js";
 
-const GRID_BORDER_COLOR = "#171c23";
+const GRID_BORDER_COLOR = "#808080";
 const { t } = useI18n({ useScope: "global" });
 const props = defineProps({
   disabled: { type: Boolean, default: false },
@@ -76,26 +76,43 @@ function draw() {
   if (!context || !grid.pitch) return;
   // Raster resolution may be rounded for high DPI; logical grid geometry is not.
   context.setTransform(element.width / grid.width, 0, 0, element.height / grid.height, 0, 0);
-  context.clearRect(0, 0, grid.width, grid.height);
-  context.fillStyle = GRID_BORDER_COLOR;
+  context.fillStyle = "#000";
   context.fillRect(0, 0, grid.width, grid.height);
   for (let y = 0; y < grid.rows; y += 1) {
     for (let x = 0; x < grid.columns; x += 1) {
       const color = props.pixels[y]?.[x] || { r: 0, g: 0, b: 0 };
       context.fillStyle = `rgb(${color.r || 0}, ${color.g || 0}, ${color.b || 0})`;
-      context.fillRect(grid.padding + x * grid.pitch, grid.padding + y * grid.pitch, grid.cellSize, grid.cellSize);
+      context.fillRect(x * grid.pitch, y * grid.pitch, grid.pitch, grid.pitch);
     }
   }
+  drawGridLines(context, grid);
+
   const hover = props.hoverCell;
   if (hover && hover.x >= 0 && hover.x < grid.columns && hover.y >= 0 && hover.y < grid.rows) {
     context.strokeStyle = "rgba(217, 224, 234, 0.9)";
     context.lineWidth = Math.max(1, grid.width / 400);
     context.strokeRect(grid.padding + hover.x * grid.pitch, grid.padding + hover.y * grid.pitch, grid.cellSize, grid.cellSize);
   }
-  // Match the old debug matrix's dark separators and use the same width at the perimeter.
+}
+
+function drawGridLines(context, grid) {
+  // Legacy tiles meet at a shared gray line. Inset the perimeter so the full
+  // stroke fits inside the canvas without shifting the floor or its hit targets.
+  context.beginPath();
+  context.rect(grid.padding, grid.padding, grid.width - grid.gap, grid.height - grid.gap);
+  for (let column = 1; column < grid.columns; column += 1) {
+    const x = column * grid.pitch;
+    context.moveTo(x, grid.padding);
+    context.lineTo(x, grid.height - grid.padding);
+  }
+  for (let row = 1; row < grid.rows; row += 1) {
+    const y = row * grid.pitch;
+    context.moveTo(grid.padding, y);
+    context.lineTo(grid.width - grid.padding, y);
+  }
   context.strokeStyle = GRID_BORDER_COLOR;
-  context.lineWidth = grid.gap * 2;
-  context.strokeRect(0, 0, grid.width, grid.height);
+  context.lineWidth = grid.gap;
+  context.stroke();
 }
 
 function cellFromPointer(event) {
@@ -164,7 +181,7 @@ const boardStyle = computed(() => ({
   flex: none;
   padding: 0;
   border: 0;
-  background: #171c23;
+  background: #000;
   cursor: crosshair;
   touch-action: none;
 }

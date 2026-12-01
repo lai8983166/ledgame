@@ -49,6 +49,30 @@ try{
    }),walls);
    await expect(page.locator('.debug-wall-frame')).toHaveCount(walls.length);
    await expect.poll(async()=>(await page.locator('.debug-light-floor').boundingBox()).width).toBeGreaterThan(0);
+   if(walls.length===0){
+    // Sample a black tile row and column so the antialiased gray coverage gives the stroke width.
+    const canvas=page.locator(".debug-light-floor canvas");
+    await expect.poll(()=>canvas.evaluate(element=>{
+     const {width,height}=element;
+     const box=element.getBoundingClientRect();
+     const data=element.getContext("2d").getImageData(0,0,width,height).data;
+     const lineWidth=(vertical,edge)=>{
+      const length=vertical?width:height;
+      const density=length/(vertical?box.width:box.height);
+      const columns=vertical?16:36;
+      const center=edge==="start"?0:edge==="end"?length:length/columns;
+      const cross=Math.floor((vertical?height/36:width/16)/2);
+      let coverage=0;
+      for(let pixel=Math.max(0,Math.floor(center-2*density));pixel<Math.min(length,Math.ceil(center+2*density));pixel+=1){
+       const index=(vertical?cross*width+pixel:pixel*width+cross)*4;
+       if(data[index]!==data[index+1]||data[index]!==data[index+2]||data[index]>128||data[index+3]!==255)return false;
+       coverage+=data[index]/128;
+      }
+      return Math.abs(coverage/density-1)<.18;
+     };
+     return [true,false].every(vertical=>["start","middle","end"].every(edge=>lineWidth(vertical,edge)));
+    })).toBe(true);
+   }
    for(const wall of walls){
     const selector=`.debug-wall-frame[data-wall="${wall}"]`;
     await expect(page.locator(selector)).toHaveCSS('border-top-color','rgb(23, 28, 35)');
