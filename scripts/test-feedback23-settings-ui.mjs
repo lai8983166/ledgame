@@ -121,11 +121,15 @@ try {
     const subtitle = page.locator('.secondary-idle-action .secondary-subtitle');
     await subtitle.waitFor();
     assert.equal(await subtitle.evaluate(node => node.style.getPropertyValue('--subtitle-size')), '48px');
-    assert.ok(await subtitle.evaluate(node => node.classList.contains('secondary-subtitle--sans')));
-    assert.equal(await subtitle.locator('.subtitle-face').evaluate(node => getComputedStyle(node).fontFamily.split(',')[0]), 'Arial');
+    assert.deepEqual(await subtitle.evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.fontFamily.split(',')[0], style.fontWeight, style.color,
+        style.textShadow, style.webkitTextStrokeWidth, style.transform, style.filter,
+        style.backgroundImage, node.children.length];
+    }), ['Arial', '400', 'rgb(255, 255, 255)', 'none', '0px', 'none', 'none', 'none', 0]);
     assert.ok(await page.locator('.secondary-idle-action').evaluate(node => Math.abs(parseFloat(getComputedStyle(node).rowGap) - innerHeight * 0.045) < 0.1));
     await page.evaluate(() => window.fixture.set({ secondaryIdleSubtitleFontSize: 64, secondaryIdleSubtitleStyle: 'serif' }));
-    await page.waitForFunction(() => document.querySelector('.secondary-subtitle--sans')?.style.getPropertyValue('--subtitle-size') === '64px');
+    await page.waitForFunction(() => document.querySelector('.secondary-subtitle')?.style.getPropertyValue('--subtitle-size') === '64px');
     assert.equal(await page.locator('.touch-idle-prompt').evaluate(node => node.style.getPropertyValue('--idle-prompt-font-size')), '120px');
     await page.screenshot({ path: path.join(output, 'secondary-independent-fonts.png') });
   });
