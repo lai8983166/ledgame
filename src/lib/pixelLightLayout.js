@@ -178,13 +178,10 @@ export function validatePixelLightWiring(layout, options = {}) {
       errors.push({ field: `rows.${key}`, code: "ROW_OUT_OF_RANGE" });
     }
     if (row.align) {
-      const alignError = validatePixelLightAlign(row.align, options.gridWidth, options.gridHeight);
+      const alignError = validatePixelLightAlign(row.align);
       if (alignError) {
         errors.push({ field: `rows.${key}.align`, ...alignError });
       }
-    }
-    if (normalized.form.forceAlign && !row.align) {
-      errors.push({ field: `rows.${key}.align`, code: "ALIGN_REQUIRED" });
     }
   }
 
@@ -344,15 +341,6 @@ export function parseAlign(value) {
   return { x, y };
 }
 
-export function validatePixelLightAlign(value, width, height) {
-  const align = parseAlign(value);
-  if (!align) {
-    return { code: "INVALID_ALIGN" };
-  }
-  const safeWidth = integerOr(width, 16, { min: 1, max: 256 });
-  const safeHeight = integerOr(height, 16, { min: 1, max: 256 });
-  if (align.x < 1 || align.y < 1 || align.x > safeWidth || align.y > safeHeight) {
-    return { code: "ALIGN_OUT_OF_RANGE", width: safeWidth, height: safeHeight };
-  }
-  return null;
+export function validatePixelLightAlign(value) {
+  return value === "" || parseAlign(value) ? null : { code: "INVALID_ALIGN" };
 }

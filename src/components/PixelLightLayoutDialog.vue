@@ -66,8 +66,6 @@ function resetDraft() {
 function drawPreview() {
   const errors = validatePixelLightWiring(draft.value, {
     controllerCount: Math.max(1, Number(props.controllerCount) || 1),
-    gridWidth: props.gridWidth,
-    gridHeight: props.gridHeight,
   });
   validationErrors.value = errors;
   if (errors.length) {
@@ -101,8 +99,6 @@ function setRowAlign(row, event) {
   draft.value = setPixelLightRowAlign(draft.value, row.wall, row.idx, event.target.value);
   validationErrors.value = validatePixelLightWiring(draft.value, {
     controllerCount: Math.max(1, Number(props.controllerCount) || 1),
-    gridWidth: props.gridWidth,
-    gridHeight: props.gridHeight,
   });
 }
 
@@ -120,8 +116,6 @@ function handleSave() {
   }
   const errors = validatePixelLightWiring(draft.value, {
     controllerCount: Math.max(1, Number(props.controllerCount) || 1),
-    gridWidth: props.gridWidth,
-    gridHeight: props.gridHeight,
   });
   validationErrors.value = errors;
   if (errors.length) {
@@ -134,12 +128,6 @@ function rowErrorMessage(row) {
   const error = validationErrors.value.find((candidate) => candidate.field === `rows.${row.wall}|${row.idx}.align`);
   if (!error) {
     return "";
-  }
-  if (error.code === "ALIGN_REQUIRED") {
-    return t("pixelLight.alignRequired");
-  }
-  if (error.code === "ALIGN_OUT_OF_RANGE") {
-    return t("pixelLight.alignOutOfRange", { width: props.gridWidth, height: props.gridHeight });
   }
   return t("pixelLight.invalidAlign");
 }

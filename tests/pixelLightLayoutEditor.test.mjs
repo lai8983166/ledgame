@@ -22,7 +22,7 @@ test("layout dialog keeps drawing local and exposes the required controls", asyn
   assert.match(source, /pixelLight\.forceAlign/);
   assert.match(source, /pixelLight\.alignPlaceholder/);
   assert.match(source, /rowErrorMessage/);
-  assert.match(source, /alignOutOfRange/);
+  assert.match(source, /pixelLight\.invalidAlign/);
   assert.match(source, /v-show="draft.form.open" class="pixel-layout-fields"/);
   assert.match(source, /<section class="pixel-layout-preview-section">/);
   assert.doesNotMatch(source, /pixel-layout-dialog--disabled/);

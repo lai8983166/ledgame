@@ -101,7 +101,7 @@ test("only the first row of each wall can be selected as a start", () => {
   assert.equal(selectPixelLightRow(layout, 0, 0).selectedRow, "0|0");
 });
 
-test("validates channel conflicts, invalid alignment and required alignment", () => {
+test("validates channel conflicts, invalid alignment and optional legacy coordinates", () => {
   const conflict = normalizePixelLightWiring({
     form: { open: 1, topWallPixelLightNum: 1, pixelPort: 2, circlePort: 2 },
   });
@@ -118,12 +118,10 @@ test("validates channel conflicts, invalid alignment and required alignment", ()
   const requiredAlign = normalizePixelLightWiring({
     form: { open: 1, forceAlign: 1, topWallPixelLightNum: 1 },
   });
-  assert.ok(validatePixelLightWiring(requiredAlign).some((error) => error.code === "ALIGN_REQUIRED"));
-
-  assert.equal(validatePixelLightAlign("1,1", 16, 36), null);
-  assert.equal(validatePixelLightAlign("16,36", 16, 36), null);
-  assert.equal(validatePixelLightAlign("17,1", 16, 36)?.code, "ALIGN_OUT_OF_RANGE");
-  assert.equal(validatePixelLightAlign("1,0", 16, 36)?.code, "ALIGN_OUT_OF_RANGE");
+  assert.deepEqual(validatePixelLightWiring(requiredAlign), []);
+  for (const value of ["", "1,0", "0,0", "017,37"]) {
+    assert.equal(validatePixelLightAlign(value), null);
+  }
 });
 
 test("builds a preview from the current grid dimensions", () => {

@@ -20,10 +20,11 @@ test('runtime frozen positions override drafts and preserve authoritative sequen
   assert.equal(debugPeripheralBoard(saved,{enabled:false,lights:[]},16,36),null);
 });
 test('frozen runtime alignment stays on the wall and matches the saved-layout preview',()=>{
-  const rows=[0,1,2,3].map(wall=>({wall,idx:0,align:'16,36'}));
+  const rows=[0,1,2,3].map(wall=>({wall,idx:0,align:wall%2?'17,36':'1,0'}));
   const preview=debugPeripheralBoard({...saved,rows},null,16,36);
   const runtime=debugPeripheralBoard(saved,{enabled:true,order:0,selectedRow:'2|0',
-    lights:rows.map(row=>({wall:row.wall,index:0,sequenceIndex:3-row.wall,alignX:16,alignY:36,phase:'BLUE',remaining:7}))},16,36);
+    lights:rows.map(row=>({wall:row.wall,index:0,sequenceIndex:3-row.wall,alignX:row.wall%2?17:1,alignY:row.wall%2?36:0,phase:'BLUE',remaining:7}))},16,36);
+  assert.equal(runtime.lights.length,4);
   for(const light of runtime.lights){
     const expected=preview.lights.find(item=>item.wall===light.wall);
     assert.deepEqual(light.symbol,expected.symbol);
