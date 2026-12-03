@@ -34,7 +34,7 @@ const tab = pageName => pageName === 'levels' ? page.locator('.level-sequence-ro
 const dirty = () => page.evaluate(() => window.getComponentSetup().hasUnsavedChanges());
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`,{timeout:120000,waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.mountComponent);await mount('SimpleGameEditorView');
+  await page.waitForFunction(()=>window.mountComponent,null,{timeout:120000});await mount('SimpleGameEditorView');
   await page.waitForFunction(()=>window.getComponentSetup().editorFitReady);
 
 
@@ -113,8 +113,14 @@ try {
       const ctx = c.getContext('2d');
       const fillText = ctx.fillText.bind(ctx);
       window.wiringLabels = [];
+      window.haloLabels = [];
+      const strokeText = ctx.strokeText.bind(ctx);
+      ctx.strokeText = (label, ...args) => {
+        if (ctx.strokeStyle === '#111111') window.haloLabels.push(label);
+        return strokeText(label, ...args);
+      };
       ctx.fillText = (label, ...args) => {
-        window.wiringLabels.push(label);
+        if (ctx.fillStyle === '#ffffff') window.wiringLabels.push(label);
         return fillText(label, ...args);
       };
     });
@@ -131,7 +137,10 @@ try {
       items.map(item => getComputedStyle(item).backgroundColor));
     assert.deepEqual(swatches, ['rgb(254, 0, 0)', 'rgb(0, 126, 53)']);
     const labels = await page.evaluate(() => window.wiringLabels);
-    for (const label of ['P1', '2', '3', 'P2']) assert.ok(labels.includes(label));
+    const halos = await page.evaluate(() => window.haloLabels);
+    for (const label of ['P1', '2', '3', 'P2']) {
+      assert.ok(labels.includes(label) && halos.includes(label));
+    }
   });
   assert.deepEqual(errors,[]);console.log(JSON.stringify({passed,errors},null,2));
   await writeFile(path.join(output,'验证记录-dpr'+(process.env.TEST_DPR||1)+'.json'),JSON.stringify({passed,errors},null,2));

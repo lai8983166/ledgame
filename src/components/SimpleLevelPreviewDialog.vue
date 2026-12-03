@@ -1,4 +1,5 @@
 <script setup>
+import { gridLineWidth } from "../lib/simpleGridLines.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -95,7 +96,7 @@ function drawCurrentFrame() {
   if (!context) {
     return;
   }
-  drawLevelPreviewFrame(context, frame, props.snapshot, cellSize, Math.max(1, Math.round(ratio)));
+  drawLevelPreviewFrame(context, frame, props.snapshot, cellSize, gridLineWidth(ratio));
 }
 
 function close() {

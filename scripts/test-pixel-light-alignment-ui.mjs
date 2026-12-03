@@ -12,7 +12,7 @@ const chrome=(await readdir(cache)).filter(name=>/^chromium-\d+$/.test(name)).so
 const output=path.join(root,'.build/pixel-light-alignment-ui');await mkdir(output,{recursive:true});
 const socket=net.createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));
 const port=socket.address().port;await new Promise(r=>socket.close(r));
-const server=await createServer({root,server:{host:'127.0.0.1',port,strictPort:true,watch:null}});await server.listen();
+const server=await createServer({root,cacheDir:path.join(output,'vite-cache'),optimizeDeps:{entries:['tests/ui/catalog-library-harness.html']},server:{hmr:false,host:'127.0.0.1',port,strictPort:true,watch:null}});await server.listen();
 const browser=await chromium.launch({executablePath:path.join(cache,chrome,'chrome-win64/chrome.exe')});
 const page=await browser.newPage({viewport:{width:1366,height:768}}),passed=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));
@@ -32,7 +32,14 @@ const geometry=()=>page.locator('.pixel-layout-preview').evaluate(svg=>{
 async function fill(values){for(let i=0;i<4;i++)await fields().nth(i).fill(values[i]);await button('绘制').click();}
 try{
   await page.goto(`http://127.0.0.1:${port}/tests/ui/catalog-library-harness.html`,{waitUntil:'domcontentloaded',timeout:120000});
-  await page.waitForFunction(()=>window.mountComponent);
+  await page.waitForFunction(()=>window.mountComponent,null,{timeout:120000});
+  await page.evaluate(()=>window.mountComponent('PixelLightLayoutDialog',{layout:{}}));
+  await page.locator('.pixel-layout-section-head input').check();
+  const direction=page.locator('.pixel-layout-fields select').last();
+  await expect(direction.locator('option:checked')).toHaveText('顺时针');
+  assert.deepEqual(await page.locator('.pixel-layout-dialog input[type=number]').evaluateAll(
+    inputs=>inputs.map(input=>input.value)),['0','0','0','0']);
+  passed.push('首次启用默认顺时针，四面墙灯数均为零');
   await page.evaluate(()=>window.mountComponent('PixelLightLayoutDialog',{gridWidth:16,gridHeight:36,
     layout:{selectedRow:'0|0',form:{open:1,topWallPixelLightNum:1,rightWallPixelLightNum:1,bottomWallPixelLightNum:1,leftWallPixelLightNum:1}}}));
   const original=await geometry();assert.equal(original.lights.length,4);

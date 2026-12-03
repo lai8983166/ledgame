@@ -1,3 +1,4 @@
+import { drawGridLines } from "./simpleGridLines.js";
 import { rasterizeSimpleFrame, SIMPLE_TICK_MS } from "./simpleLevelGif.js";
 
 export { SIMPLE_TICK_MS };
@@ -86,11 +87,5 @@ export function drawLevelPreviewFrame(context, frame, snapshot, cellSize = 16, l
       context.fillRect(x * size, y * size, size, size);
     }
   }
-  context.fillStyle = "#ffffff";
-  for (let x = 0; x <= width; x += 1) {
-    context.fillRect(Math.min(x * size, canvasWidth - border), 0, border, canvasHeight);
-  }
-  for (let y = 0; y <= height; y += 1) {
-    context.fillRect(0, Math.min(y * size, canvasHeight - border), canvasWidth, border);
-  }
+  drawGridLines(context, 0, 0, canvasWidth, canvasHeight, border, true, true, size, size);
 }

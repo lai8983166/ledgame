@@ -186,11 +186,16 @@ function render() {
   ctx.strokeStyle = "#ffe45c";
   ctx.stroke(selectedCrosses);
 
-  ctx.fillStyle = "#0a0e14";
+  // A dark halo separates the white digits from every channel color and center cross.
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#111111";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2, cell * 0.08);
   ctx.font = `${Math.max(8, Math.floor(cell * 0.4))}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const label of labels) {
+    ctx.strokeText(label.text, label.x, label.y);
     ctx.fillText(label.text, label.x, label.y);
   }
 

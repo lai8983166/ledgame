@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { drawTwoPhaseCanvasPatch } from "../lib/simpleCanvasPatch.js";
+import { drawGridLines, gridLineWidth } from "../lib/simpleGridLines.js";
 import { drawingToolCursor } from "../lib/simpleDrawingTools.js";
 
 const props = defineProps({
@@ -313,6 +314,20 @@ function prepareCanvas(canvas, width, height) {
   return context;
 }
 
+function drawRealGridCell(context, left, top, size, index) {
+  const ratio = window.devicePixelRatio || 1;
+  const x = Math.round(left * ratio);
+  const y = Math.round(top * ratio);
+  const width = Math.round((left + size) * ratio) - x;
+  const height = Math.round((top + size) * ratio) - y;
+  const rightIsReal = (index + 1) % props.columnCount !== 0 && props.cells[index + 1]?.classes?.["real-cell"];
+  const belowIsReal = props.cells[index + props.columnCount]?.classes?.["real-cell"];
+  context.save();
+  context.resetTransform();
+  drawGridLines(context, x, y, width, height, gridLineWidth(ratio), !rightIsReal, !belowIsReal);
+  context.restore();
+}
+
 function drawEmptyCell(context, index) {
   const columnIndex = index % props.columnCount;
   const rowIndex = Math.floor(index / props.columnCount);
@@ -329,13 +344,14 @@ function drawEmptyCell(context, index) {
   context.fillRect(left, top, size, size);
 
   context.globalAlpha = 1;
-  context.lineWidth = realCell ? 0.25 : 1;
+  if (realCell) {
+    drawRealGridCell(context, left, top, size, index);
+    return;
+  }
+  context.lineWidth = 1;
   context.setLineDash(virtualCell ? [3, 2] : []);
-  context.strokeStyle = realCell
-    ? "#ffffff"
-    : "rgba(100, 110, 124, 0.34)";
+  context.strokeStyle = "rgba(100, 110, 124, 0.34)";
   context.strokeRect(left + 0.5, top + 0.5, Math.max(0, size - 1), Math.max(0, size - 1));
-  context.stroke();
   context.setLineDash([]);
 
 }
@@ -357,18 +373,15 @@ function drawCellOverlay(context, cell, index) {
   context.fillStyle = cell.color || "#000000";
   context.fillRect(left, top, size, size);
 
-  // Redraw the grid stroke ON TOP of the object fill to match the non-cached look
-  // (drawCell originally strokes after filling).
-  context.lineWidth = realCell ? 0.25 : virtualCell && objectCell ? 1.25 : 1;
-  context.setLineDash(virtualCell ? [3, 2] : []);
-  context.strokeStyle = realCell
-    ? "#ffffff"
-    : objectCell
-      ? "rgba(0, 0, 0, 0.84)"
-      : "rgba(100, 110, 124, 0.42)";
-  context.strokeRect(left + 0.5, top + 0.5, Math.max(0, size - 1), Math.max(0, size - 1));
-  context.stroke();
-  context.setLineDash([]);
+  if (realCell) {
+    drawRealGridCell(context, left, top, size, index);
+  } else {
+    context.lineWidth = virtualCell && objectCell ? 1.25 : 1;
+    context.setLineDash(virtualCell ? [3, 2] : []);
+    context.strokeStyle = objectCell ? "rgba(0, 0, 0, 0.84)" : "rgba(100, 110, 124, 0.42)";
+    context.strokeRect(left + 0.5, top + 0.5, Math.max(0, size - 1), Math.max(0, size - 1));
+    context.setLineDash([]);
+  }
 
   if (overlapCell && props.showOverlapIndicator) {
     drawOverlapIndicator(context, left, top, size, cell.overlapCount);

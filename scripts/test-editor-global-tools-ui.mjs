@@ -13,12 +13,6 @@ const browser=await chromium.launch({executablePath:path.join(cache,chrome,'chro
 const page=await browser.newPage({viewport:{width:1366,height:900}});page.setDefaultTimeout(10000);
 const passed=[],errors=[];page.on('pageerror',error=>errors.push(error.message));
 await page.addInitScript(()=>{
-  window.whiteGridStrokeWidths = new Set();
-  const strokeRect = CanvasRenderingContext2D.prototype.strokeRect;
-  CanvasRenderingContext2D.prototype.strokeRect = function(...args) {
-    if (this.strokeStyle === '#ffffff') window.whiteGridStrokeWidths.add(this.lineWidth);
-    return strokeRect.apply(this,args);
-  };
   window.fixture={calls:0,fail:false,doc:{id:7,name:'游戏',description:'原描述',remark:'原备注',type:'default',mode:'[1]',cover:'cover.png',firstCatalog:'1',siteSizeWidth:16,siteSizeHeight:36,
     audio:{scoreSound:'score.mp3',injurySound:'injury.mp3',purpleSound:'double.mp3'},gif:{standby:'idle.gif',gameFailure:'fail.gif',gameOver:'over.gif'},
     commonConfig:{gameStartAudio:'start.mp3',gameEndSuccessAudio:'success.mp3',gameEndFailAudio:'fail.mp3',levelPassAudio:'pass.mp3',levelRestartAudio:'restart.mp3',playIntroVideo:'legacy-global.mp4'},
@@ -56,7 +50,19 @@ try {
     assert.equal(await page.locator('[data-editor-page]').count(),2);
     assert.equal(await row.locator('.level-sequence-row').count(),1);
     assert.equal(await page.locator('.editor-center .level-sequence-row').count(),0);
-    assert.deepEqual(await page.evaluate(()=>[...window.whiteGridStrokeWidths]),[0.25]);
+    const sampleGrid = canvas => canvas.evaluate(c => {
+      const ctx = c.getContext('2d');
+      const cell = c.width / 16;
+      const x = Math.round(cell), y = Math.floor(cell / 2);
+      return [...ctx.getImageData(x - 1, y, 3, 1).data];
+    });
+    const editorLine = await sampleGrid(page.locator('.matrix-base-canvas'));
+    await button('打开预览').click();
+    const preview = page.locator('.simple-level-preview-canvas');
+    await page.waitForFunction(() => document.querySelector('.simple-level-preview-canvas')?.width % 16 === 0);
+    assert.deepEqual(editorLine, await sampleGrid(preview));
+    assert.deepEqual(editorLine, [0,0,0,255, 255,255,255,255, 0,0,0,255]);
+    await page.locator('.simple-level-preview-backdrop button').first().click();
     await assertHeadingIcons(4);await page.screenshot({path:path.join(output,'Simple首行.png')});
   });
   await check('重置视图紧随区域编辑，普通/全景缩放滚动复位且不改数据、工具或历史，取消待执行缩放',async()=>{
