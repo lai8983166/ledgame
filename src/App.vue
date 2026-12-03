@@ -449,7 +449,7 @@ function exitGameDebug() {
 
 function openGameEditor(game) {
   selectedEditorGame.value = game
-    ? { id: game.id, name: game.name, displayName: game.displayName, type: game.type, draft: game.draft, openGlobalConfigOnEntry: game.openGlobalConfigOnEntry === true }
+    ? { id: game.id, name: game.name, displayName: game.displayName, type: game.type, draft: game.draft }
     : null;
   if (game?.type === "rank") {
     activeView.value = "rank-editor";
@@ -1020,7 +1020,7 @@ function formatRuntimeValue(value, fallback = "-") {
       :game-id="selectedEditorGame?.id"
       :game-name="selectedEditorGame?.name"
       :initial-document="selectedEditorGame?.draft"
-      :open-global-config-on-entry="selectedEditorGame?.openGlobalConfigOnEntry"
+      open-global-config-on-entry
       @back="backToGameList"
     />
 
@@ -1030,7 +1030,7 @@ function formatRuntimeValue(value, fallback = "-") {
       :game-id="selectedEditorGame?.id"
       :game-name="selectedEditorGame?.displayName || selectedEditorGame?.name"
       :initial-document="selectedEditorGame?.draft"
-      :open-global-config-on-entry="selectedEditorGame?.openGlobalConfigOnEntry"
+      open-global-config-on-entry
       @back="backToGameList"
     />
 

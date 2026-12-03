@@ -1,4 +1,4 @@
-import { createWiringDocument, WIRING_MODES } from './elc408/elc408Wiring.js';
+import { createWiringDocument, PROTOCOL_MAX_POINTS_PER_CHANNEL, WIRING_MODES } from './elc408/elc408Wiring.js';
 
 export const GAME_WIRING_CONTROL_CHANNELS = [1, 2, 4, 8];
 
@@ -19,12 +19,12 @@ export function serializeGameWiring(draft) {
   }
   if (!Number.isInteger(draft.width) || draft.width < 1 || !Number.isInteger(draft.height) || draft.height < 1
     || !WIRING_MODES.includes(draft.mode) || !Number.isInteger(draft.maxPointsPerChannel)
-    || draft.maxPointsPerChannel < 1 || draft.maxPointsPerChannel > 170 || !Array.isArray(draft.lines) || !draft.lines.length) {
+    || draft.maxPointsPerChannel < 1 || draft.maxPointsPerChannel > PROTOCOL_MAX_POINTS_PER_CHANNEL || !Array.isArray(draft.lines) || !draft.lines.length) {
     throw new Error('gameWiring.invalid');
   }
   const occupied = new Set();
   for (const line of draft.lines) {
-    if (!Array.isArray(line) || line.length > draft.maxPointsPerChannel) throw new Error('gameWiring.invalid');
+    if (!Array.isArray(line) || line.length > PROTOCOL_MAX_POINTS_PER_CHANNEL) throw new Error('gameWiring.invalid');
     for (const point of line) {
       if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isInteger)
         || point[0] < 0 || point[0] >= draft.width || point[1] < 0 || point[1] >= draft.height

@@ -16,6 +16,8 @@ test("normalizes an empty layout without mutating the source", () => {
   const normalized = normalizePixelLightWiring(source);
   assert.equal(normalized.form.open, 0);
   assert.equal(normalized.form.order, 1);
+  assert.equal(normalizePixelLightWiring({form:{order:null}}).form.order, 1);
+  assert.equal(normalizePixelLightWiring({form:{order:0}}).form.order, 0);
   assert.equal(normalized.form.topWallPixelLightNum, 0);
   assert.equal(normalized.form.rightWallPixelLightNum, 0);
   assert.equal(normalized.form.bottomWallPixelLightNum, 0);

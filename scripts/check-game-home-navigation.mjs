@@ -17,7 +17,7 @@ if (baseline) for (const file of ['src/App.vue', 'src/views/GameListView.vue']) 
   previous.set(path.join(root, file).replaceAll('\\', '/'), execFileSync('git', ['show', `${baseline}:${file}`],
     { cwd: root, encoding: 'utf8', windowsHide: true }));
 }
-const vite = await createServer({ root, server: { middlewareMode: true, hmr: false },
+const vite = await createServer({ root, optimizeDeps: { entries: ['tests/ui/catalog-library-harness.html'] }, server: { middlewareMode: true, watch: null, hmr: false },
   plugins: baseline ? [{ name: 'navigation-baseline', enforce: 'pre', transform(code, id) {
     const old = previous.get(id.replaceAll('\\', '/'));
     if (old !== undefined) transformed.add(id);
@@ -38,14 +38,17 @@ try {
     const game = { id: 11, name: 'Category A Game', type: 'default', firstCatalog: '1',
       siteSizeWidth: 4, siteSizeHeight: 4, levels: [{ label: 'Level 1', option: {},
         frameList: [{ repeatTimes: 1, matrix: [] }] }] };
+    const rankGame = { ...game, id: 12, name: 'Category B Rank', type: 'rank', firstCatalog: '2',
+      levels: [{ label: 'Rank level', type: 1, durationSeconds: 60 }] };
     window.appLanguage = { get: async () => 'zh-CN', onChanged: () => () => {} };
     window.appSettings = { get: async () => ({}), getIconData: async () => ({}), onChanged: () => () => {} };
     window.secondaryDisplay = { list: async () => ({ displays: [] }) };
     window.ledGame = { windowKind: 'main',
       activationStatus: async () => ({ data: { activated: true } }),
       state: async () => ({ data: { engineState: 'IDLE' } }),
-      listManageableGames: async () => ({ data: [structuredClone(game)] }),
+      listManageableGames: async () => ({ data: [structuredClone(game), structuredClone(rankGame)] }),
       listGameCategories: async () => ({ data: [{ id: 1, name: 'Category A' }, { id: 2, name: 'Category B' }] }),
+      getRankGameEditor: async () => ({ data: structuredClone(rankGame) }),
       getGameEditor: async () => ({ data: structuredClone(game) }),
     };
     window.spiritLibrary = { list: async () => ({ data: [] }) };
@@ -84,10 +87,21 @@ try {
   await detail.waitFor();
   assert.equal(await page.getByRole('menuitem').count(), 0);
   report.checks.push('Opening and dismissing the menu preserves the current category');
+  await choose('首页');
+  await enter('Category B');
+  await page.locator('.game-card-main').hover();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('.rank-global-config-page').waitFor();
+  assert.equal(await page.getByRole('button', { name: '符号灯布局', exact: true }).count(), 0);
+  await page.getByRole('button', { name: '返回列表', exact: true }).click();
+  await choose('首页');
+  await enter('Category A');
 
   await page.locator('.game-card-main').hover();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('.simple-editor-fit-shell.ready').waitFor();
+  await page.locator('.global-config-page').waitFor();
+  assert.equal(await page.locator('[data-editor-page="wiring"] + button').getAttribute('aria-label'), '符号灯布局');
   await page.getByRole('button', { name: '返回列表', exact: true }).click();
   await detail.waitFor();
   await page.getByRole('heading', { level: 1, name: 'Category A', exact: true }).waitFor();
@@ -96,14 +110,15 @@ try {
   await page.locator('.game-card-main').hover();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('.simple-editor-fit-shell.ready').waitFor();
-  await page.evaluate(() => {
-    document.querySelector('.simple-editor-workspace').__vueParentComponent.setupState.document.levels[0].frameList[0].repeatTimes++;
-  });
+  const nameField = page.locator('.global-config-field').filter({
+    has: page.locator('.global-config-label').filter({hasText: /^名称$/}),
+  }).locator('input');
+  await nameField.fill('Edited game');
   const requestBefore = await page.evaluate(() => window.getComponentSetup().gameNavigationRequest);
   await choose('首页');
   await page.locator('.editor-leave-dialog').waitFor();
   await page.locator('[data-stay]').click();
-  assert.equal(await page.evaluate(() => window.getComponentSetup().activeView), 'simple-editor');
+  assert.equal(await nameField.inputValue(), 'Edited game');
   assert.equal(await page.evaluate(() => window.getComponentSetup().gameNavigationRequest), requestBefore);
   await choose('首页');
   await page.getByRole('button', { name: '不保存并离开', exact: true }).click();

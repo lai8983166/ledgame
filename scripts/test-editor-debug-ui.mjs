@@ -136,9 +136,11 @@ try{
     const game=await page.evaluate(()=>window.fixture.simple);await mount('EditorDebugWorkspace',{game});
     assert.equal(await page.getByText('启动方式',{exact:true}).count(),0);
     assert.equal(await page.locator('.debug-workspace-controls select').count(),2);
+    assert.equal(await page.locator('.debug-workspace-controls select').last().inputValue(),'RETRY');
     assert.equal(await button('结束游戏').isDisabled(),true);
     await button('开始游戏').click();
     assert.equal((await page.evaluate(()=>window.fixture.requests)).filter(r=>r[0]==='prepare').at(-1)[1].launchMethod,'debug');
+    assert.equal((await page.evaluate(()=>window.fixture.requests)).filter(r=>r[0]==='prepare').at(-1)[1].stageFailurePolicy,'RETRY');
     assert.equal(await button('开始游戏').isDisabled(),true);
     assert.equal(await button('结束游戏').isEnabled(),true);
     const running=await page.evaluate(async()=>(await window.ledGame.gameState()).data);

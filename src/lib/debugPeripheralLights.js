@@ -21,9 +21,6 @@ export function debugPeripheralBoard(savedLayout, runtime, width, height) {
   }
   if (!layout.form.open || !layout.rows.length) return null;
   const preview = buildPixelLightPreview(layout, width, height);
-  const ordered = layout.form.order ? [...layout.rows] : [...layout.rows].reverse();
-  const start = ordered.findIndex(row => `${row.wall}|${row.idx}` === layout.selectedRow);
-  const chain = start < 0 ? ordered : [...ordered.slice(start), ...ordered.slice(0,start)];
   preview.lights = preview.lights.map(light => {
     const state = runtime?.lights?.find(row => row.wall === light.wall && row.index === light.idx);
     const wall = preview.walls[light.wall];
@@ -31,7 +28,7 @@ export function debugPeripheralBoard(savedLayout, runtime, width, height) {
     const spacing = count > 1 ? ((light.wall % 2 ? wall.height : wall.width) + preview.cellSize) / (count + 1) : Infinity;
     const pairSpacing = Math.max(Math.abs(light.symbol.x-light.circle.x), Math.abs(light.symbol.y-light.circle.y));
     const markerSize = Math.min(debugPeripheralMarkerLimit(preview.cellSize), spacing * .78, pairSpacing * .78);
-    return {...light, markerSize, wallSpacing:spacing, sequenceIndex:state?.sequenceIndex ?? chain.findIndex(row => row.wall===light.wall && row.idx===light.idx),
+    return {...light, markerSize, wallSpacing:spacing, sequenceIndex:state?.sequenceIndex ?? light.sequenceIndex,
       phase:state?.phase || 'OFF', remaining:state?.remaining ?? 0};
   });
   return preview;

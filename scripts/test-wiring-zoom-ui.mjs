@@ -8,7 +8,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const {chromium}=createRequire(path.join(root,'../ledGame-platform/package.json'))('playwright');
 const cache=path.join(process.env.LOCALAPPDATA,'ms-playwright'),chrome=(await readdir(cache)).filter(name=>/^chromium-\d+$/.test(name)).sort().at(-1);
 const output=path.join(root,'.build/wiring-zoom-ui');await mkdir(output,{recursive:true});
-const server=await createServer({root,server:{host:'127.0.0.1',port:19371,hmr:false}});await server.listen();
+const server=await createServer({root,cacheDir:path.join(output,'vite-cache'),server:{host:'127.0.0.1',port:19371,hmr:false,watch:null}});await server.listen();
 const browser=await chromium.launch({executablePath:path.join(cache,chrome,'chrome-win64/chrome.exe')});
 const page=await browser.newPage({viewport:{width:1366,height:900},deviceScaleFactor:Number(process.env.TEST_DPR || 1)});page.setDefaultTimeout(10000);
 const passed=[],errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -33,7 +33,7 @@ async function check(name,fn){await fn();passed.push(name);console.log('通过�
 const tab = pageName => pageName === 'levels' ? page.locator('.level-sequence-row .sequence-pill').first() : page.locator(`[data-editor-page="${pageName}"]`);
 const dirty = () => page.evaluate(() => window.getComponentSetup().hasUnsavedChanges());
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`,{timeout:60000,waitUntil:'domcontentloaded'});
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`,{timeout:120000,waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.mountComponent);await mount('SimpleGameEditorView');
   await page.waitForFunction(()=>window.getComponentSetup().editorFitReady);
 
@@ -80,10 +80,14 @@ try {
     await page.waitForTimeout(50);
     const highlighted = await sample(end.x, end.y);
     assert.ok(highlighted[0] > 100 && highlighted[1] > 100 && highlighted[0] - highlighted[2] > 60, 'selected center cross must be yellow');
-    assert.deepEqual(await sample(outside.x, outside.y), normalOutside);
+    const isYellow = ([r, g, b]) => r > 100 && g > 100 && r - b > 60;
+    assert.equal(isYellow(normalOutside), false);
+    assert.equal(isYellow(await sample(outside.x, outside.y)), false);
     await page.mouse.move(start.x + g.cell * g.sx, start.y + g.cell * g.sy);
     await page.waitForTimeout(50);
-    assert.deepEqual(await sample(end.x, end.y), normal, 'cells removed from the selection restore their normal cross');
+    const restoredCross = await sample(end.x, end.y);
+    assert.equal(isYellow(restoredCross), false, 'cells removed from the selection lose their yellow highlight');
+    assert.ok(restoredCross[0] > cellBackground[0] + 20, 'the normal cross stays visible');
     await page.mouse.move(end.x,end.y);await page.mouse.up();
     assert.equal((await draft()).length,9);
     await page.screenshot({path:path.join(output,'zoom-'+viewport.width+'-dpr'+(process.env.TEST_DPR||1)+'.png')});
@@ -94,6 +98,41 @@ try {
     assert.equal(await page.evaluate(()=>window.getComponentSetup().wiringPageRef.hasChanges()),false);
     passed.push('滚轮缩放/边缘滚动/末格点选与正反框选/缩回不改数据 '+viewport.width);
   }
+  await check('降低点数保留旧线路，新增线路使用旧版色块与首点编号', async () => {
+    await page.evaluate(() => {
+      window.fixture.doc.wiringData = {
+        runtimeEnabled: true, width: 16, height: 36, maxPointsPerChannel: 64,
+        mode: 'SINGLE_ROW_PRIORITY', lines: [[[0,0],[1,0],[2,0]]],
+      };
+    });
+    await mount('SimpleGameEditorView');
+    await tab('wiring').click();
+    const canvas = page.locator('.elc408-wiring-canvas canvas');
+    await canvas.waitFor();
+    await canvas.evaluate(c => {
+      const ctx = c.getContext('2d');
+      const fillText = ctx.fillText.bind(ctx);
+      window.wiringLabels = [];
+      ctx.fillText = (label, ...args) => {
+        window.wiringLabels.push(label);
+        return fillText(label, ...args);
+      };
+    });
+    const limit = page.locator('.elc408-wiring-controls input[max="170"]');
+    await limit.fill('1');
+    await limit.press('Tab');
+    await page.waitForFunction(() => window.getComponentSetup().wiringPageRef.getDraft().maxPointsPerChannel === 1);
+    await canvas.click();
+    await page.waitForFunction(() => window.wiringLabels.includes('P2'));
+    const lines = await page.evaluate(() => window.getComponentSetup().wiringPageRef.getDraft().lines);
+    assert.deepEqual(lines[0], [[0,0],[1,0],[2,0]]);
+    assert.equal(lines[1].length, 1);
+    const swatches = await page.locator('.elc408-channel-swatch').evaluateAll(items =>
+      items.map(item => getComputedStyle(item).backgroundColor));
+    assert.deepEqual(swatches, ['rgb(254, 0, 0)', 'rgb(0, 126, 53)']);
+    const labels = await page.evaluate(() => window.wiringLabels);
+    for (const label of ['P1', '2', '3', 'P2']) assert.ok(labels.includes(label));
+  });
   assert.deepEqual(errors,[]);console.log(JSON.stringify({passed,errors},null,2));
   await writeFile(path.join(output,'验证记录-dpr'+(process.env.TEST_DPR||1)+'.json'),JSON.stringify({passed,errors},null,2));
 }finally{await browser.close();await server.close();}

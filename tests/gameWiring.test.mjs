@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGameWiringDraft, serializeGameWiring, saveGameWiring, parseWiringFile } from '../src/lib/gameWiring.js';
 
 test('wiring file round trip preserves channel slots and point order; importing never mutates the current draft', () => {
-  const current = {...createGameWiringDraft(null, 3, 2), mode:'SINGLE_COL_PRIORITY', maxPointsPerChannel:2,
+  const current = {...createGameWiringDraft(null, 3, 2), mode:'SINGLE_COL_PRIORITY', maxPointsPerChannel:1,
     lines:[[[2,1],[0,0]],[],[[1,0]]], activeChannelIndex:2};
   const before=structuredClone(current);
   const exported=serializeGameWiring(current);
@@ -21,7 +21,7 @@ test('invalid or differently sized wiring files leave the draft untouched; stand
   const valid=serializeGameWiring(current);
   for(const content of ['bad','null','[]','{}',JSON.stringify({...valid,mode:'bad'}),
     JSON.stringify({...valid,lines:{length:1}}),JSON.stringify({...valid,lines:[[[0,0],[0,0]]]}),
-    JSON.stringify({...valid,lines:[[[3,0]]]}),JSON.stringify({...valid,maxPointsPerChannel:1,lines:[[[0,0],[1,0]]]}),
+    JSON.stringify({...valid,lines:[[[3,0]]]}),
     JSON.stringify({...valid,width:4})])assert.throws(()=>parseWiringFile(content,current));
   assert.deepEqual(current,before);
   assert.equal(parseWiringFile(JSON.stringify({...valid,width:4}),current,false).width,4);
@@ -75,6 +75,7 @@ test('explicit saved mappings keep channel slots, modes, and reject duplicates/o
     assert.throws(() => serializeGameWiring({...draft,lines}));
   }
   assert.throws(() => serializeGameWiring({...draft,maxPointsPerChannel:171}));
+  assert.throws(() => serializeGameWiring({...draft,width:171,lines:[Array.from({length:171},(_,x)=>[x,0])]}));
   assert.throws(() => serializeGameWiring(createGameWiringDraft(saved,1,1)));
 });
 test('independent save uses persisted game, does not accidentally commit RGB drafts, failure preserves live data', async () => {

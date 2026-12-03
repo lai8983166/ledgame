@@ -93,7 +93,7 @@ export function normalizePixelLightWiring(source, options = {}) {
   }
   form.open = form.open ? 1 : 0;
   form.forceAlign = form.forceAlign ? 1 : 0;
-  form.order = form.order ? 1 : 0;
+  form.order = sourceForm.order == null ? PIXEL_LIGHT_DEFAULTS.form.order : Number(Boolean(form.order));
 
   const rows = rebuildPixelLightRows(form, input.rows);
   const selectedRow = typeof input.selectedRow === "string" && /^\d+\|\d+$/.test(input.selectedRow)
@@ -305,17 +305,14 @@ export function buildPixelLightPreview(layout, width, height) {
     };
   });
 
-  const lightsByKey = new Map(lights.map((light) => [light.key, light]));
-  const clockwiseKeys = normalized.rows.map(pixelLightRowKey);
-  const chainKeys = normalized.form.order
-    ? clockwiseKeys
-    : [...clockwiseKeys].reverse();
-  const startIndex = chainKeys.indexOf(normalized.selectedRow);
-  const rotatedKeys = startIndex >= 0
-    ? [...chainKeys.slice(startIndex), ...chainKeys.slice(0, startIndex)]
-    : chainKeys;
-  const symbolChain = rotatedKeys.map((key) => lightsByKey.get(key)?.symbol).filter(Boolean);
-  const circleChain = rotatedKeys.map((key) => lightsByKey.get(key)?.circle).filter(Boolean);
+  // The first lamp on each wall is numbered zero in either direction.
+  const wallOrder = normalized.form.order ? [0, 1, 2, 3] : [0, 3, 2, 1];
+  const chain = wallOrder.flatMap(wall => lights.filter(light => light.wall === wall));
+  const start = chain.findIndex(light => light.selected);
+  const ordered = start > 0 ? [...chain.slice(start), ...chain.slice(0, start)] : chain;
+  ordered.forEach((light, index) => { light.sequenceIndex = index; });
+  const symbolChain = ordered.map(light => light.symbol);
+  const circleChain = ordered.map(light => light.circle);
   const canvasWidth = floor.x + floor.width + wallGap + sideWallWidth + outer;
   const canvasHeight = floor.y + floor.height + wallGap + topWallHeight + outer;
 

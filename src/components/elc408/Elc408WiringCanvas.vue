@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { findPoint } from "../../lib/elc408/elc408Wiring.js";
+import { channelColor, findPoint } from "../../lib/elc408/elc408Wiring.js";
 
 const props = defineProps({
   document: { type: Object, required: true },
@@ -160,7 +160,7 @@ function render() {
         ctx.closePath();
       }
       ctx.fill();
-      labels.push({ text: String(pixelIndex + 1), x: cx, y: cy });
+      labels.push({ text: pixelIndex === 0 ? `P${lineIndex + 1}` : String(pixelIndex + 1), x: cx, y: cy });
     });
   });
 
@@ -338,15 +338,6 @@ function isInBounds(document, x, y) {
     && x < document.width && y < document.height;
 }
 
-function channelColor(index) {
-  const palette = [
-    "#ff6b6b", "#4ecdc4", "#ffe66d", "#a78bfa", "#7bc043",
-    "#f49ac0", "#76c4ae", "#ffa94d", "#90e0ef", "#c8b6ff",
-    "#fcbf49", "#a3d977", "#ff8fab", "#bde0fe", "#cdb4db",
-    "#ff99c8", "#fcf6bd", "#d0f4de", "#a9def9", "#e4c1f9",
-  ];
-  return palette[index % palette.length];
-}
 </script>
 
 <template>

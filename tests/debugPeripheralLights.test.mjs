@@ -10,6 +10,18 @@ test('saved multiwall layout renders black lights and follows reverse chain/star
   assert.ok(board.lights.every(light=>light.phase==='OFF'));
   assert.equal(debugPeripheralBoard({...saved,form:{...saved.form,open:0}},null,16,36),null);
 });
+test('counterclockwise preview and debug follow ascending lamp numbers on each wall',()=>{
+  const layout={selectedRow:'1|0',form:{open:1,order:0,topWallPixelLightNum:2,
+    rightWallPixelLightNum:3,bottomWallPixelLightNum:1,leftWallPixelLightNum:2}};
+  const board=debugPeripheralBoard(layout,null,16,36);
+  const byKey=new Map(board.lights.map(light=>[light.key,light]));
+  const expected=['1|0','1|1','1|2','0|0','0|1','3|0','3|1','2|0'];
+  assert.deepEqual(board.symbolChain,expected.map(key=>byKey.get(key).symbol));
+  assert.deepEqual(board.circleChain,expected.map(key=>byKey.get(key).circle));
+  assert.deepEqual(expected.map(key=>byKey.get(key).sequenceIndex),[0,1,2,3,4,5,6,7]);
+  assert.ok(byKey.get('1|0').circle.y>byKey.get('1|1').circle.y);
+  assert.ok(byKey.get('0|0').circle.x>byKey.get('0|1').circle.x);
+});
 test('runtime frozen positions override drafts and preserve authoritative sequence and alignment',()=>{
   const runtime={enabled:true,order:1,selectedRow:'1|0',lights:[{wall:1,index:0,sequenceIndex:5,alignX:1,alignY:1,phase:'BLUE',remaining:8}]};
   const board=debugPeripheralBoard(saved,runtime,16,36);

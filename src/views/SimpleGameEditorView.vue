@@ -115,7 +115,6 @@ async function selectEditorPage(page) {
     scheduleEditorFitMeasurement();
   }
 }
-let initialGlobalConfigOpened = false;
 const levelMediaPicker = ref(null);
 const levelMediaFields = computed(() => [
   { key: 'bgVoice', id: 'level-background-music', label: t('simple.levelBackgroundMusic'), accept: 'audio' },
@@ -617,6 +616,10 @@ async function loadEditor() {
     if (!prepared || !isCurrentEditorLoad(loadTicket)) return;
     document.value = prepared;
     savedEditorDocument = JSON.parse(editorSnapshot(prepared));
+    if (props.openGlobalConfigOnEntry) {
+      initializeGlobalPage();
+      editorPage.value = 'global';
+    }
     resetMatrixFrameCache();
     activeLevelIndex.value = 0;
     activeFrameIndex.value = 0;
@@ -646,11 +649,6 @@ async function loadEditor() {
     }
     await stabilizeEditorFitBeforeReveal(3, loadTicket);
   }, () => isCurrentEditorLoad(loadTicket));
-  if (isCurrentEditorLoad(loadTicket) && document.value && !errorMessage.value &&
-      props.openGlobalConfigOnEntry && !initialGlobalConfigOpened) {
-    initialGlobalConfigOpened = true;
-    openGlobalConfig();
-  }
 }
 
 function isCurrentEditorLoad(ticket) {
@@ -1053,10 +1051,8 @@ async function saveEditor() {
   });
 }
 
-function openGlobalConfig() { return selectEditorPage('global'); }
-
 function initializeGlobalPage() {
-  if (!document.value || busyAction.value) {
+  if (!document.value) {
     return;
   }
   const doc = document.value;
@@ -1088,6 +1084,7 @@ function openPixelLightLayout() {
   if (!document.value || busyAction.value) {
     return;
   }
+  syncGlobalPage();
   const draft = normalizePixelLightWiring(document.value.commonConfig?.pixelLightWiring);
   pixelLightLayoutDraft.value = draft;
   errorMessage.value = "";
@@ -3304,6 +3301,7 @@ function formatRuntimeSummary(value) {
           :aria-label="t(page === 'global' ? 'simple.globalConfig' : 'gameWiring.title')"
           :title="t(page === 'global' ? 'simple.globalConfig' : 'gameWiring.title')"
           :disabled="Boolean(busyAction)" @click="selectEditorPage(page)"><EditorActionIcon :name="page === 'global' ? 'settings' : 'wiring'" /></button>
+        <button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('pixelLight.open')" :title="t('pixelLight.open')" :disabled="Boolean(busyAction) || !document" @click="openPixelLightLayout"><EditorActionIcon name="pixel-light" /></button>
       </div>
       <div v-if="document" class="level-sequence-row">
         <div class="level-structure-actions">
@@ -3627,7 +3625,6 @@ function formatRuntimeSummary(value) {
 <button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('simple.importLevel')" :data-tip="t('simple.importLevelJson')" :title="t('simple.importLevelJson')" :disabled="Boolean(busyAction) || !document" @click="importCurrentLevel"><EditorActionIcon name="import" /></button>
 <button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('simple.openPreview')" :title="t('simple.openPreview')" :disabled="Boolean(busyAction) || !activeLevel" @click="openPreview"><EditorActionIcon name="preview" /></button>
 <button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('simple.exportGif')" :title="t('simple.exportGif')" :disabled="Boolean(busyAction) || !activeLevel?.frameList?.length" @click="exportCurrentLevelGif"><EditorActionIcon name="gif" /></button>
-<button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('pixelLight.open')" :title="t('pixelLight.open')" :disabled="Boolean(busyAction) || !document" @click="openPixelLightLayout"><EditorActionIcon name="pixel-light" /></button>
 <button class="soft-button compact-button object-icon-button" type="button" :aria-label="t('effect.open')" :title="t('effect.open')" :disabled="Boolean(busyAction) || !activeFrame" @click="openEffectDialog"><EditorActionIcon name="effect" /></button>
             </div>
     </div>

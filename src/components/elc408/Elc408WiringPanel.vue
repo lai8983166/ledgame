@@ -3,6 +3,7 @@ import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   WIRING_MODES,
+  channelColor,
   createWiringDocument,
   setMode,
   resizeFrame,
@@ -117,16 +118,6 @@ function onHeightChange(event) {
 function onMaxPointsChange(event) {
   const next = Number(event.target.value);
   const result = setMaxPointsPerChannel(document, next);
-  if (!result.ok) {
-    const over = result.overLimit[0];
-    errorMessage.value = t("elc408.wiring.maxPointsExceeded", {
-      lineIndex: over.lineIndex,
-      current: over.currentCount,
-      max: over.max,
-    });
-    event.target.value = String(document.maxPointsPerChannel);
-    return;
-  }
   Object.assign(document, result.document);
   errorMessage.value = "";
 }
@@ -279,6 +270,7 @@ async function download() {
             :class="{ active: channel.index === document.activeChannelIndex }"
             @click="selectChannel(channel.index)"
           >
+            <span class="elc408-channel-swatch" :style="{ backgroundColor: channelColor(channel.index) }" aria-hidden="true"></span>
             <span class="elc408-channel-no">{{ channel.index + 1 }}</span>
             <div class="elc408-channel-details">
               <span class="elc408-channel-count">{{ t("elc408.wiring.pointCount") }}: {{ channel.pointCount }}</span>
@@ -439,30 +431,16 @@ async function download() {
   border-color: var(--ui-border-strong);
   background: var(--ui-active);
 }
-.elc408-channel-no {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
+.elc408-channel-swatch {
+  width: 20px;
   height: 20px;
-  flex: 0 0 32px;
-  border: 1px solid var(--ui-border);
-  border-radius: 4px;
-  color: var(--ui-text-secondary);
-  background: var(--ui-surface);
-  text-align: center;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.74rem;
-  font-weight: 800;
+  flex: 0 0 20px;
 }
-.elc408-channel-list li:nth-child(2) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(3) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(4) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(5) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(6) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(7) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(8) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(9) .elc408-channel-no { background: var(--ui-surface); }
-.elc408-channel-list li:nth-child(10) .elc408-channel-no { background: var(--ui-surface); }
+.elc408-channel-no {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
 .elc408-channel-details {
   display: grid;
   gap: 2px;

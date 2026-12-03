@@ -24,7 +24,7 @@ defineProps({
   max-width: 90%;
   min-width: 0;
   margin-inline: auto;
-  font: 900 min(var(--subtitle-size), 9vw, 13vh) / 1.3 "Arial Black", "Microsoft YaHei", sans-serif;
+  font: 900 min(var(--subtitle-size), 9vw, 13vh) / 1.3 Arial, "Microsoft YaHei", sans-serif;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -54,7 +54,6 @@ defineProps({
 
 /* A hard horizon in the reflection and a stepped, warm metal extrusion. */
 .secondary-subtitle--serif {
-  font-family: Georgia, "Noto Serif CJK SC", SimSun, serif;
   letter-spacing: .07em;
   filter: drop-shadow(0 .03em 0 #cb571f) drop-shadow(.035em .04em 0 #722047)
     drop-shadow(0 .045em 0 #300b37) drop-shadow(0 0 .08em #e7782970);
@@ -71,7 +70,6 @@ defineProps({
 /* Fine phosphor scanlines and open corners of a terminal display. */
 .secondary-subtitle--mono {
   padding: .02em .46em;
-  font-family: Consolas, "Microsoft YaHei", monospace;
   letter-spacing: .1em;
   background:
     linear-gradient(#42ffaf, #42ffaf) top left / .29em .04em,

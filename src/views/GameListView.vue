@@ -156,7 +156,7 @@ async function createGame(family) {
     const game = unwrapBackendData(await api.newGameDraft(family));
     if (!game || game.id != null || !['default', 'rank'].includes(game.type)) throw new Error(t('gameCreation.invalidResponse'));
     creationOpen.value = false;
-    emit('open-game', { ...game, draft: game, openGlobalConfigOnEntry: true });
+    emit('open-game', { ...game, draft: game });
   } catch (error) {
     creationError.value = extractErrorMessage(error, t('gameCreation.failed'));
   } finally { creationSaving.value = false; }

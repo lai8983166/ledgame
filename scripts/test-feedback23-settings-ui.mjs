@@ -13,7 +13,7 @@ const cache = path.join(process.env.LOCALAPPDATA, 'ms-playwright');
 const chrome = (await readdir(cache)).filter(name => /^chromium-\d+$/.test(name)).sort().at(-1);
 const output = path.join(root, '.build/feedback23-settings-ui');
 await mkdir(output, { recursive: true });
-const vite = await createServer({ root, server: { middlewareMode: true, hmr: false } });
+const vite = await createServer({ root, optimizeDeps: { entries: ['tests/ui/catalog-library-harness.html'] }, server: { middlewareMode: true, watch: null, hmr: false } });
 const server = http.createServer(vite.middlewares);
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch({ executablePath: path.join(cache, chrome, 'chrome-win64/chrome.exe') });
@@ -122,6 +122,7 @@ try {
     await subtitle.waitFor();
     assert.equal(await subtitle.evaluate(node => node.style.getPropertyValue('--subtitle-size')), '48px');
     assert.ok(await subtitle.evaluate(node => node.classList.contains('secondary-subtitle--sans')));
+    assert.equal(await subtitle.locator('.subtitle-face').evaluate(node => getComputedStyle(node).fontFamily.split(',')[0]), 'Arial');
     assert.ok(await page.locator('.secondary-idle-action').evaluate(node => Math.abs(parseFloat(getComputedStyle(node).rowGap) - innerHeight * 0.045) < 0.1));
     await page.evaluate(() => window.fixture.set({ secondaryIdleSubtitleFontSize: 64, secondaryIdleSubtitleStyle: 'serif' }));
     await page.waitForFunction(() => document.querySelector('.secondary-subtitle--sans')?.style.getPropertyValue('--subtitle-size') === '64px');

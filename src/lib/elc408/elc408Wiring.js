@@ -9,6 +9,15 @@ export const WIRING_MODES = [
   "TURN_BACK_COL_PRIORITY",
 ];
 
+const CHANNEL_COLORS = [
+  "#fe0000", "#007e35", "#0000fe", "#fecccc", "#fefe00", "#00fefe", "#993333", "#006600",
+  "#800080", "#fe00cc", "#ada990", "#009999", "#ffa500", "#4b0082", "#392839", "#00ff00",
+];
+
+export function channelColor(index) {
+  return CHANNEL_COLORS[index % CHANNEL_COLORS.length];
+}
+
 export const DEFAULT_FRAME_WIDTH = 16;
 export const DEFAULT_FRAME_HEIGHT = 32;
 export const DEFAULT_MAX_POINTS_PER_CHANNEL = 64;
@@ -95,20 +104,6 @@ export function setMaxPointsPerChannel(document, maxPointsPerChannel) {
     DEFAULT_MAX_POINTS_PER_CHANNEL,
     PROTOCOL_MAX_POINTS_PER_CHANNEL,
   );
-  const overLimit = [];
-  document.lines.forEach((line, lineIndex) => {
-    if (line && line.length > next) {
-      overLimit.push({ lineIndex, currentCount: line.length, max: next });
-    }
-  });
-  if (overLimit.length > 0) {
-    return {
-      ok: false,
-      error: "EXISTING_LINE_EXCEEDS_MAX",
-      overLimit,
-      document,
-    };
-  }
   return {
     ok: true,
     document: { ...document, maxPointsPerChannel: next },

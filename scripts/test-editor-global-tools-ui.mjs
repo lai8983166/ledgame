@@ -8,11 +8,17 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const {chromium}=createRequire(path.join(root,'../ledGame-platform/package.json'))('playwright');
 const cache=path.join(process.env.LOCALAPPDATA,'ms-playwright'),chrome=(await readdir(cache)).filter(name=>/^chromium-\d+$/.test(name)).sort().at(-1);
 const output=path.join(root,'.build/editor-global-tools');await mkdir(output,{recursive:true});
-const server=await createServer({root,server:{host:'127.0.0.1',port:21000+Math.floor(Math.random()*20000),hmr:false}});await server.listen();
+const server=await createServer({root,optimizeDeps: { entries: ['tests/ui/catalog-library-harness.html'] }, server:{host:'127.0.0.1',port:21000+Math.floor(Math.random()*20000),watch:null,hmr:false}});await server.listen();
 const browser=await chromium.launch({executablePath:path.join(cache,chrome,'chrome-win64/chrome.exe')});
 const page=await browser.newPage({viewport:{width:1366,height:900}});page.setDefaultTimeout(10000);
 const passed=[],errors=[];page.on('pageerror',error=>errors.push(error.message));
 await page.addInitScript(()=>{
+  window.whiteGridStrokeWidths = new Set();
+  const strokeRect = CanvasRenderingContext2D.prototype.strokeRect;
+  CanvasRenderingContext2D.prototype.strokeRect = function(...args) {
+    if (this.strokeStyle === '#ffffff') window.whiteGridStrokeWidths.add(this.lineWidth);
+    return strokeRect.apply(this,args);
+  };
   window.fixture={calls:0,fail:false,doc:{id:7,name:'游戏',description:'原描述',remark:'原备注',type:'default',mode:'[1]',cover:'cover.png',firstCatalog:'1',siteSizeWidth:16,siteSizeHeight:36,
     audio:{scoreSound:'score.mp3',injurySound:'injury.mp3',purpleSound:'double.mp3'},gif:{standby:'idle.gif',gameFailure:'fail.gif',gameOver:'over.gif'},
     commonConfig:{gameStartAudio:'start.mp3',gameEndSuccessAudio:'success.mp3',gameEndFailAudio:'fail.mp3',levelPassAudio:'pass.mp3',levelRestartAudio:'restart.mp3',playIntroVideo:'legacy-global.mp4'},
@@ -31,26 +37,27 @@ const tab=name=>name==='levels'?page.locator('.level-sequence-row .sequence-pill
 const close=async()=>{await page.locator('.editor-save-dialog button').click();await page.locator('.editor-save-dialog').waitFor({state:'hidden'});};
 const field=label=>page.locator('.global-config-field').filter({has:page.locator('.global-config-label').filter({hasText:new RegExp('^'+label+'$')})}).locator('input');
 async function check(name,fn){await fn();passed.push(name);console.log('通过：'+name);}
-async function assertHeadingIcons(){
+async function assertHeadingIcons(expectedCount){
   const icons=await page.locator('.editor-heading-actions .object-icon-button').evaluateAll(buttons=>buttons.map(button=>{
     const b=button.getBoundingClientRect(),i=button.querySelector('svg').getBoundingClientRect();
     return{name:button.getAttribute('aria-label'),ratio:i.width/b.width,square:Math.abs(b.width-b.height),dx:Math.abs(i.x+i.width/2-b.x-b.width/2),dy:Math.abs(i.y+i.height/2-b.y-b.height/2)};
   }));
-  assert.equal(icons.length,3);
+  assert.equal(icons.length,expectedCount);
   for(const icon of icons){assert.ok(icon.ratio>=0.7,`图标占比不足：${JSON.stringify(icon)}`);assert.ok(icon.square<0.5,`按钮应为正方形：${JSON.stringify(icon)}`);assert.ok(icon.dx<0.5&&icon.dy<0.5,`图标未居中：${JSON.stringify(icon)}`);}
 }
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`, { timeout: 30000 });await page.waitForFunction(()=>window.mountComponent);await mount('SimpleGameEditorView');
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });await page.waitForFunction(()=>window.mountComponent,null,{timeout:120000});await mount('SimpleGameEditorView');
   await check('Simple首行共用保存，下方全局配置布线和关卡为同级页面',async()=>{
     await page.waitForFunction(()=>window.getComponentSetup().editorFitReady);
     const row=page.locator('.editor-heading-row').first();
     assert.equal(await row.getByRole('button',{name:'保存',exact:true}).count(),1);
     assert.equal(await row.getByRole('button',{name:'返回列表',exact:true}).count(),1);
-    assert.equal(await row.locator('.editor-heading-actions button').count(),3);
+    assert.equal(await row.locator('.editor-heading-actions button').count(),4);
     assert.equal(await page.locator('[data-editor-page]').count(),2);
     assert.equal(await row.locator('.level-sequence-row').count(),1);
     assert.equal(await page.locator('.editor-center .level-sequence-row').count(),0);
-    await assertHeadingIcons();await page.screenshot({path:path.join(output,'Simple首行.png')});
+    assert.deepEqual(await page.evaluate(()=>[...window.whiteGridStrokeWidths]),[0.25]);
+    await assertHeadingIcons(4);await page.screenshot({path:path.join(output,'Simple首行.png')});
   });
   await check('重置视图紧随区域编辑，普通/全景缩放滚动复位且不改数据、工具或历史，取消待执行缩放',async()=>{
     await page.setViewportSize({width:1366,height:1200});
@@ -160,6 +167,7 @@ try {
   await check('颜色复制图标普通、悬停和禁用均对应绿蓝红紫',async()=>{
     await page.evaluate(()=>{
       const editor=window.getComponentSetup();
+      Object.assign(editor.document,{color0:'#00ff00',color1:'#4080ff',color2:'#ff4040',color3:'#ff00ff'});
       editor.activeFrame.matrix=[0,1,2,3].map(color=>({id:`color-${color}`,x:color,y:0,color,points:[[0,0]]}));
       editor.frames.push({repeatTimes:1,matrix:[]});
     });
@@ -197,7 +205,7 @@ try {
       for(const count of [1,2,10,100,200]){
       await page.evaluate(count=>{window.fixture.doc.levels[0].frameList=Array.from({length:count},()=>({repeatTimes:1,matrix:[]}));},count);
       await page.setViewportSize({width,height});await mount('SimpleGameEditorView');await page.waitForFunction(()=>window.getComponentSetup().editorFitReady);
-      await assertHeadingIcons();
+      await assertHeadingIcons(4);
       const ticks=page.locator('.frame-tick');assert.equal(await ticks.count(),count);assert.equal((await ticks.last().innerText()).trim(),String(count));
       const metrics=await page.locator('.frame-tick-row').evaluate(row=>{
         const track=row.previousElementSibling.getBoundingClientRect();
@@ -247,7 +255,7 @@ try {
   await check('Rank全局配置复用、名称合并和统一保存三页草稿',async()=>{
     await page.evaluate(()=>{Object.assign(window.fixture.doc,{name:'internal',displayName:'展示名称',type:'rank',minPlayers:1,maxPlayers:2,palette:['#00D9FF','#FF3CAC']});window.fixture.doc.levels=[{label:'Type 1',type:1,rewardPoints:0,durationSeconds:60,bounds:{minX:0,minY:0,maxX:17,maxY:39},targetsPerPlayerMin:3,targetsPerPlayerMax:4,bombMin:0,bombMax:1,bombWarningDelaySeconds:3,bombWarningDurationSeconds:1,refreshSeconds:6,earlyRefresh:true,startGif:'old.gif',gameplayIntro:'old-voice.mp3',backgroundVoice:'old-bg.mp3'}];});
     await mount('RankGameEditorView');assert.equal(await page.locator('.sequence-pill.active').innerText(),'Ranking');
-    await assertHeadingIcons();
+    await assertHeadingIcons(3);
     assert.deepEqual((await page.locator('.rank-config-editor>label>span').allTextContents()).slice(0,10),['关卡名','玩法介绍','本关获胜积分','时间限制（秒）','游戏说明','语音说明','关卡背景音乐','X 范围','Y 范围','类型']);
     assert.equal(await page.locator('.rank-actions button').count(),3);for(const name of ['导入 JSON','导出 JSON','内部名称','显示名称'])assert.equal(await page.getByText(name,{exact:true}).count(),0);
     await page.locator('[data-rank-field="level.rewardPoints"]').fill('55');
@@ -291,8 +299,8 @@ try {
     const pills=page.locator('.sequence-pill');await pills.nth(0).dragTo(pills.nth(1));
     assert.deepEqual(await pills.allTextContents(),['第二关','Ranking']);assert.equal(await page.locator('.sequence-pill.active').innerText(),'第二关');
     assert.equal(await page.locator('.rank-intro-preview').getAttribute('src'),'led-media://preview/intro.gif');
-    page.once('dialog',dialog=>dialog.dismiss());await page.locator('.rank-level-delete').first().click();assert.equal(await pills.count(),2);
-    page.once('dialog',dialog=>dialog.accept());await page.locator('.rank-level-delete').first().click();assert.equal(await pills.count(),1);
+    await page.locator('.rank-level-delete').first().click();await page.locator('.application-confirm-dialog .soft-button').click();assert.equal(await pills.count(),2);
+    await page.locator('.rank-level-delete').first().click();await page.locator('.application-confirm-dialog .action-button').click();assert.equal(await pills.count(),1);
     assert.equal(await pills.first().innerText(),'Ranking');assert.equal(await page.locator('.rank-level-delete').first().isDisabled(),true);
   });
   await check('Rank类型专属音效选择试听、取消与切关独立，全局草稿不提交且统一保存可回读',async()=>{

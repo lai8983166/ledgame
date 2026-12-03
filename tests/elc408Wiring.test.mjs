@@ -114,13 +114,14 @@ test("resizeFrame rejects out-of-bounds existing points", () => {
   assert.equal(result.outOfBounds.length, 1);
 });
 
-test("setMaxPointsPerChannel rejects existing over-limit lines", () => {
-  let doc = createWiringDocument({ width: 16, height: 32, maxPointsPerChannel: 64 });
-  doc = appendPoint(doc, 0, 0).document;
-  doc = appendPoint(doc, 1, 0).document;
-  const result = setMaxPointsPerChannel(doc, 1);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, "EXISTING_LINE_EXCEEDS_MAX");
+test("a lower limit preserves existing lines and splits subsequent clicks and rectangles", () => {
+  const current = appendRectangle(createWiringDocument(), 0, 0, 3, 0).document;
+  const result = setMaxPointsPerChannel(current, 2);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.document.lines, current.lines);
+  const clicked = appendPoint(result.document, 4, 0).document;
+  const filled = appendRectangle(clicked, 5, 0, 7, 0).document;
+  assert.deepEqual(filled.lines, [current.lines[0], [[4, 0], [5, 0]], [[6, 0], [7, 0]]]);
 });
 
 test("setMode rejects unknown modes", () => {
