@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { generateKeyPairSync, sign, verify as verifySignature } from 'node:crypto'
 import test from 'node:test'
 
 const require = createRequire(import.meta.url)
@@ -71,6 +72,9 @@ async function fakeBuild({ projectRoot, config, targets }) {
 
 const noProcesses = () => []
 const noPreparation = () => {}
+const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+const signaturePayload = bytes => Buffer.concat([Buffer.from('LED-ACTIVATION-BUILD-V1\n'), bytes])
+const signer = () => bytes => sign(null, signaturePayload(bytes), privateKey)
 const verify = directory => {
   assert.equal(fs.readFileSync(path.join(directory, 'LED Game.exe'), 'utf8'), 'new-program')
   assert.equal(fs.readFileSync(path.join(directory, 'LED Game Play.exe'), 'utf8'), 'new-play-program')
@@ -82,13 +86,15 @@ const verifyArchive = archive => {
   }
 }
 const run = (fixture, options = {}) => rebuildPortable({ projectRoot: fixture.root,
-  probe: noProcesses, prepare: noPreparation, build: fakeBuild, verify, verifyArchive, ...options })
+  probe: noProcesses, prepare: noPreparation, build: fakeBuild, verify, verifyArchive, signer, ...options })
 
 test('rebuilding retains edited data and resources, while ZIP excludes machine license and temporary data', async t => {
   const current = fixture(t)
   const before = await preservedFingerprint(current.source)
   const result = await run(current)
   assert.equal(result.passed, true)
+  assert.equal(result.buildIds.development, 'development')
+  assert.match(result.buildIds.release, /^[0-9a-f-]{36}$/)
   assert.deepEqual(await preservedFingerprint(current.source), before)
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game.exe'), 'utf8'), 'new-program')
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game Play.exe'), 'utf8'), 'new-play-program')
@@ -103,6 +109,21 @@ test('rebuilding retains edited data and resources, while ZIP excludes machine l
   assert.equal(archived.includes('resources/media/factory.mp4'), false)
   assert.equal(fs.readFileSync(path.join(result.work, 'snapshot/data/activation/license.json'), 'utf8'), 'keep-private-on-this-machine')
   assert.ok(fs.existsSync(path.join(result.work, 'snapshot-manifest.json')))
+})
+
+test('release identities rotate independently while development identity stays stable and both are signed', async t => {
+  const current = fixture(t)
+  const first = await run(current)
+  const second = await run(current)
+  assert.equal(first.buildIds.development, second.buildIds.development)
+  assert.notEqual(first.buildIds.release, second.buildIds.release)
+  for (const [kind, buildId] of Object.entries(second.buildIds)) {
+    const resources = path.join(second.work, kind, 'output/win-unpacked/resources')
+    const manifest = fs.readFileSync(path.join(resources, 'activation-build.json'))
+    const signature = Buffer.from(fs.readFileSync(path.join(resources, 'activation-build.sig'), 'utf8'), 'base64')
+    assert.deepEqual(JSON.parse(manifest), { schemaVersion: 1, kind, buildId })
+    assert.ok(verifySignature(null, signaturePayload(manifest), publicKey, signature))
+  }
 })
 
 test('a first build uses seed media and controller defaults without borrowing other data', async t => {
@@ -179,7 +200,7 @@ test('a ZIP missing the play executable is rejected before replacing either rele
   fs.writeFileSync(previousArchive, 'previous ZIP')
   await assert.rejects(run(current, { build: async options => {
     await fakeBuild(options)
-    write(options.config.directories.output, 'LED Game-test-win.zip', JSON.stringify(['LED Game.exe']))
+    if (options.targets.includes('zip')) write(options.config.directories.output, 'LED Game-test-win.zip', JSON.stringify(['LED Game.exe']))
   } }), /Missing LED Game Play\.exe in ZIP/)
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game.exe'), 'utf8'), 'old-program')
   assert.equal(fs.readFileSync(previousArchive, 'utf8'), 'previous ZIP')

@@ -16,9 +16,17 @@ async function fixture(t) {
   t.after(() => rm(appDir, { recursive: true, force: true }))
   const jar = path.join(appDir, 'build-resources', 'backend', 'ledGame-backend.jar')
   const manifest = path.join(appDir, 'electron', 'backend-integrity.generated.cjs')
+  const activationManifest = path.join(appDir, 'activation-build.json')
   await mkdir(path.dirname(jar), { recursive: true })
   await mkdir(path.dirname(manifest), { recursive: true })
-  return { appDir, jar, manifest }
+  await writeFile(activationManifest, '{}\n')
+  const previous = process.env.LED_PACKAGING_ACTIVATION_MANIFEST
+  process.env.LED_PACKAGING_ACTIVATION_MANIFEST = activationManifest
+  t.after(() => {
+    if (previous === undefined) delete process.env.LED_PACKAGING_ACTIVATION_MANIFEST
+    else process.env.LED_PACKAGING_ACTIVATION_MANIFEST = previous
+  })
+  return { appDir, jar, manifest, activationManifest }
 }
 
 async function readManifest(file) {
@@ -27,12 +35,15 @@ async function readManifest(file) {
   return context.module.exports
 }
 
-test('beforePack refreshes the trusted hash from the current staged backend on every build', async (t) => {
-  const { appDir, jar, manifest } = await fixture(t)
+test('beforePack refreshes the trusted hashes from the staged backend and activation identity on every build', async (t) => {
+  const { appDir, jar, manifest, activationManifest } = await fixture(t)
   for (const contents of ['first backend build', 'second backend build']) {
     await writeFile(jar, contents)
+    await writeFile(activationManifest, contents)
     await beforePack({ packager: { info: { appDir } } })
     assert.equal((await readManifest(manifest)).jarSha256,
+      createHash('sha256').update(contents).digest('hex'))
+    assert.equal((await readManifest(path.join(appDir, 'electron/activation-build.generated.cjs'))).manifestSha256,
       createHash('sha256').update(contents).digest('hex'))
   }
 })

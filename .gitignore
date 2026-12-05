@@ -9,3 +9,4 @@ release/
 .DS_Store
 openspec/
 electron/backend-integrity.generated.cjs
+electron/activation-build.generated.cjs

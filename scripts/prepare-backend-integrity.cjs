@@ -33,6 +33,12 @@ async function writeBackendIntegrity(appDir) {
 async function beforePack(context) {
   const appDir = context?.packager?.info?.appDir
   if (!appDir) throw new Error('Cannot prepare backend integrity without the packaging app directory')
+  const activationPath = path.join(appDir, 'electron', 'activation-build.generated.cjs')
+  await fsp.rm(activationPath, { force: true })
+  const manifestPath = process.env.LED_PACKAGING_ACTIVATION_MANIFEST
+  if (!manifestPath) throw new Error('Use pnpm portable:dist (or portable:dir/zip) to prepare the signed build identity')
+  const manifestSha256 = createHash('sha256').update(await fsp.readFile(manifestPath)).digest('hex')
+  await fsp.writeFile(activationPath, `module.exports = ${JSON.stringify({ manifestSha256 })}\n`, { flag: 'wx' })
   await writeBackendIntegrity(appDir)
 }
 

@@ -1,11 +1,55 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { createHash, randomUUID } = require('node:crypto')
+const { createHash, createPrivateKey, createPublicKey, randomUUID, sign } = require('node:crypto')
 const { createRequire } = require('node:module')
 const { execFileSync } = require('node:child_process')
 
 const PERSISTENT_DATA = ['database', 'settings', 'branding']
 const PRESERVED_ROOTS = ['data', 'resources/media', 'elc408']
+const ACTIVATION_MANIFEST = 'activation-build.json'
+const ACTIVATION_SIGNATURE = 'activation-build.sig'
+
+function buildEnvironment() {
+  const env = { ...process.env }
+  delete env.LED_ACTIVATION_BUILD_PRIVATE_KEY_FILE
+  return env
+}
+
+function buildSigner(projectRoot) {
+  const keyFile = process.env.LED_ACTIVATION_BUILD_PRIVATE_KEY_FILE
+  if (!keyFile) throw new Error('Set LED_ACTIVATION_BUILD_PRIVATE_KEY_FILE to the manufacturer Ed25519 private key file')
+  const privateKey = fs.realpathSync(keyFile)
+  const relativeKey = path.relative(fs.realpathSync(projectRoot), privateKey)
+  if (!path.isAbsolute(relativeKey) && relativeKey !== '..' && !relativeKey.startsWith(`..${path.sep}`)) {
+    throw new Error('The build signing key must be kept outside the game repository')
+  }
+  const key = createPrivateKey(fs.readFileSync(privateKey))
+  const { verifyActivationPublicKey } = require('./activation-release-check.cjs')
+  const backendRoot = path.resolve(process.env.BACKEND_DIR || path.join(projectRoot, '../ledGame-backend'))
+  const trusted = createPublicKey(fs.readFileSync(verifyActivationPublicKey(backendRoot)))
+  if (key.asymmetricKeyType !== 'ed25519' || !createPublicKey(key).equals(trusted)) {
+    throw new Error('Build signing key does not match the manufacturer public key')
+  }
+  return bytes => sign(null, Buffer.concat([Buffer.from('LED-ACTIVATION-BUILD-V1\n'), bytes]), key)
+}
+
+function createBuildIdentity(stage, kind, signManifest) {
+  fs.mkdirSync(stage)
+  const identity = { schemaVersion: 1, kind, buildId: kind === 'development' ? 'development' : randomUUID() }
+  const bytes = Buffer.from(`${JSON.stringify(identity)}\n`)
+  const manifest = path.join(stage, ACTIVATION_MANIFEST)
+  const signature = path.join(stage, ACTIVATION_SIGNATURE)
+  fs.writeFileSync(manifest, bytes, { flag: 'wx' })
+  fs.writeFileSync(signature, `${signManifest(bytes).toString('base64')}\n`, { flag: 'wx' })
+  return { ...identity, manifest, signature }
+}
+
+function verifyBuildIdentity(app, identity) {
+  for (const file of [identity.manifest, identity.signature]) {
+    const packaged = path.join(app, 'resources', path.basename(file))
+    if (!fs.readFileSync(file).equals(fs.readFileSync(packaged))) throw new Error(`Packaged build identity is incorrect: ${packaged}`)
+  }
+}
 
 function inside(root, candidate) {
   const resolved = path.resolve(candidate)
@@ -142,7 +186,7 @@ function runningPackageProcesses(directory, { platform = process.platform, run =
     + '| Select-Object ProcessId,Name) | ConvertTo-Json -Compress'
   const result = run(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
     encoding: 'utf8', windowsHide: true, timeout: 20000,
-    env: { ...process.env, ...system, LED_REBUILD_PROCESS_ROOT: path.resolve(directory) },
+    env: { ...buildEnvironment(), ...system, LED_REBUILD_PROCESS_ROOT: path.resolve(directory) },
   }).trim()
   if (!result) return []
   const parsed = JSON.parse(result)
@@ -186,10 +230,10 @@ function prepareBuild(projectRoot) {
   for (const [script, args] of [
     [path.join(projectRoot, 'scripts', 'prepare-portable-resources.cjs'), []],
     [vite, ['build']],
-  ]) execFileSync(process.execPath, [script, ...args], { cwd: projectRoot, stdio: 'inherit', windowsHide: true })
+  ]) execFileSync(process.execPath, [script, ...args], { cwd: projectRoot, stdio: 'inherit', windowsHide: true, env: buildEnvironment() })
 }
 
-async function buildRelease({ projectRoot, config, targets }, {
+async function buildRelease({ projectRoot, config, targets, identity }, {
   run = execFileSync, cli = require.resolve('electron-builder/cli.js'),
 } = {}) {
   const configPath = inside(projectRoot, path.join(path.dirname(config.directories.output), 'electron-builder.generated.json'))
@@ -201,12 +245,27 @@ async function buildRelease({ projectRoot, config, targets }, {
   // also prevents unfinished builder work from resetting this process's exit.
   run(process.execPath, [cli, '--config', configPath, '--win', ...targets], {
     cwd: projectRoot, stdio: 'inherit', windowsHide: true,
+    env: { ...buildEnvironment(), ...(identity ? { LED_PACKAGING_ACTIVATION_MANIFEST: identity.manifest } : {}) },
   })
 }
 
 async function verifyRelease(appDirectory) {
   const { verifyPortableProtection } = require('./verify-portable-protection.cjs')
-  return verifyPortableProtection(appDirectory)
+  await verifyPortableProtection(appDirectory)
+  const builderRequire = createRequire(require.resolve('electron-builder'))
+  const packagingRequire = createRequire(builderRequire.resolve('app-builder-lib'))
+  const asar = packagingRequire('@electron/asar')
+  const resources = path.join(appDirectory, 'resources')
+  const archive = path.join(resources, 'app.asar')
+  const entry = 'electron/activation-build.generated.cjs'
+  const file = asar.statFile(archive, entry, false)
+  const expectedHash = createHash('sha256').update(fs.readFileSync(path.join(resources, ACTIVATION_MANIFEST))).digest('hex')
+  const expectedModule = Buffer.from(`module.exports = ${JSON.stringify({ manifestSha256: expectedHash })}\n`)
+  const expectedIntegrity = createHash('sha256').update(expectedModule).digest('hex')
+  if (file.unpacked || file.link || file.files || file.integrity?.hash !== expectedIntegrity
+      || !expectedModule.equals(asar.extractFile(archive, entry, false))) {
+    throw new Error('Packaged activation identity is not bound to app.asar')
+  }
 }
 
 async function verifyReleaseArchive(archivePath, stagedApp) {
@@ -214,20 +273,24 @@ async function verifyReleaseArchive(archivePath, stagedApp) {
   const builderRequire = createRequire(require.resolve('electron-builder'))
   const packagingRequire = createRequire(builderRequire.resolve('app-builder-lib'))
   const { files } = await packagingRequire('unzipper').Open.file(archivePath)
-  for (const { name } of [standardExecutable, playExecutable]) {
+  for (const name of [standardExecutable.name, playExecutable.name,
+    'resources/app.asar', `resources/${ACTIVATION_MANIFEST}`, `resources/${ACTIVATION_SIGNATURE}`]) {
     const matching = files.filter(entry => entry.path.toLowerCase() === name.toLowerCase())
     if (matching.length !== 1 || matching[0].type !== 'File') {
-      throw new Error(`Expected one ${name} at the root of the rebuilt ZIP`)
+      throw new Error(`Expected one ${name} in the rebuilt ZIP`)
     }
     const archived = await streamFingerprint(matching[0].stream())
     const staged = await streamFingerprint(fs.createReadStream(path.join(stagedApp, name)))
-    if (archived !== staged) throw new Error(`ZIP executable differs from the verified staged file: ${name}`)
+    if (archived !== staged) throw new Error(`ZIP differs from the verified staged file: ${name}`)
+  }
+  if (files.some(entry => /^data\/(activation|logs|session)(\/|$)/i.test(entry.path))) {
+    throw new Error('Unexpected activation or transient data in ZIP')
   }
 }
 
 async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), target = 'dist',
   probe = runningPackageProcesses, prepare = prepareBuild, build = buildRelease, verify = verifyRelease,
-  verifyArchive = verifyReleaseArchive } = {}) {
+  verifyArchive = verifyReleaseArchive, signer = buildSigner } = {}) {
   if (!['dir', 'zip', 'dist'].includes(target)) throw new Error('Expected portable rebuild target: dir, zip or dist')
   projectRoot = path.resolve(projectRoot)
   const base = JSON.parse(fs.readFileSync(path.join(projectRoot, 'electron-builder.json'), 'utf8'))
@@ -264,28 +327,36 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       throw new Error('旧发行包数据在备份期间发生变化，请关闭相关程序后重试；原目录未修改。')
     }
     fs.writeFileSync(path.join(work, 'snapshot-manifest.json'), JSON.stringify(before, null, 2))
-    const output = inside(work, path.join(work, 'output'))
-    const config = createBuildConfig(base, snapshot, output, projectRoot)
-    const targets = target === 'dir' ? ['dir'] : ['dir', 'zip']
+    const signManifest = signer(projectRoot)
+    const buildKinds = target === 'dir' ? ['development'] : ['development', 'release']
+    const stages = new Map()
     console.log(`Portable rebuild snapshot: ${snapshot}`)
     await prepare(projectRoot)
-    await build({ projectRoot, config, targets })
-    const stagedApp = inside(output, path.join(output, 'win-unpacked'))
-    requireUnlinkedAncestors(projectRoot, stagedApp)
-    await verify(stagedApp)
-    await verifyPreservedFiles(snapshot, stagedApp, projectRoot)
-    // Builder received only the persistent data whitelist. Refuse an artifact
-    // that somehow acquired a machine license or transient Chromium profile.
-    for (const forbidden of ['activation', 'logs', 'session']) {
-      if (exists(path.join(stagedApp, 'data', forbidden))) throw new Error(`Unexpected runtime data in release staging: ${forbidden}`)
-    }
-    const archives = fs.readdirSync(output).filter(name => name.endsWith('.zip'))
-    if (target === 'dir' && archives.length) throw new Error('Unexpected ZIP archive from directory-only rebuild')
-    if (target !== 'dir' && archives.length !== 1) throw new Error('Expected one rebuilt ZIP archive')
-    for (const name of archives) {
-      const archivePath = inside(output, path.join(output, name))
-      requireUnlinkedAncestors(projectRoot, archivePath)
-      await verifyArchive(archivePath, stagedApp)
+    for (const kind of buildKinds) {
+      const stage = inside(work, path.join(work, kind))
+      const identity = createBuildIdentity(stage, kind, signManifest)
+      const output = inside(stage, path.join(stage, 'output'))
+      const config = createBuildConfig(base, snapshot, output, projectRoot)
+      config.extraResources.push({ from: identity.manifest, to: ACTIVATION_MANIFEST },
+        { from: identity.signature, to: ACTIVATION_SIGNATURE })
+      const targets = kind === 'development' ? ['dir'] : ['dir', 'zip']
+      await build({ projectRoot, config, targets, identity })
+      const app = inside(output, path.join(output, 'win-unpacked'))
+      requireUnlinkedAncestors(projectRoot, app)
+      await verify(app)
+      verifyBuildIdentity(app, identity)
+      await verifyPreservedFiles(snapshot, app, projectRoot)
+      for (const forbidden of ['activation', 'logs', 'session']) {
+        if (exists(path.join(app, 'data', forbidden))) throw new Error(`Unexpected runtime data in release staging: ${forbidden}`)
+      }
+      const archives = fs.readdirSync(output).filter(name => name.endsWith('.zip'))
+      if (archives.length !== (kind === 'release' ? 1 : 0)) throw new Error(`Unexpected ZIP archive count for ${kind}`)
+      const archive = archives[0] ? inside(output, path.join(output, archives[0])) : null
+      if (archive) {
+        requireUnlinkedAncestors(projectRoot, archive)
+        await verifyArchive(archive, app)
+      }
+      stages.set(kind, { app, identity, archive })
     }
     await requireStopped(source, probe)
     if (!sameManifest(before, await preservedFingerprint(source))) {
@@ -294,13 +365,20 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
     // Keep all existing data in place, including old activation files needed
     // for first-run migration, logs and caches. Do not rename/delete its root.
     // If publishing fails, both the full data backup and staged build remain.
-    const hadSourceData = exists(path.join(source, 'data'))
-    fs.mkdirSync(source, { recursive: true })
-    copyTree(stagedApp, source, { skipData: hadSourceData, workspaceRoot: projectRoot })
-    await verify(source)
-    for (const name of archives) publishArchive(inside(output, path.join(output, name)), inside(release, path.join(release, name)))
+    const development = stages.get('development')
+    const customer = stages.get('release')
+    if (development) {
+      const hadSourceData = exists(path.join(source, 'data'))
+      fs.mkdirSync(source, { recursive: true })
+      copyTree(development.app, source, { skipData: hadSourceData, workspaceRoot: projectRoot })
+      await verify(source)
+      verifyBuildIdentity(source, development.identity)
+    }
+    const archive = customer ? inside(release, path.join(release, path.basename(customer.archive))) : null
+    if (archive) publishArchive(customer.archive, archive)
     const result = { passed: true, target, source, work, preserved: PRESERVED_ROOTS.filter(relative => exists(path.join(snapshot, relative))),
-      archives: archives.map(name => path.join(release, name)) }
+      archives: archive ? [archive] : [],
+      buildIds: Object.fromEntries([...stages].map(([kind, stage]) => [kind, stage.identity.buildId])) }
     fs.writeFileSync(path.join(work, 'result.json'), JSON.stringify(result, null, 2))
     console.log(JSON.stringify(result, null, 2))
     return result

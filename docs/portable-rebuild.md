@@ -1,6 +1,8 @@
 # 重新打包时保留已有数据
 
-日常使用 `pnpm portable:dist` 生成目录版和 ZIP。`portable:dir` 只更新目录版，`portable:zip` 同时更新目录版和 ZIP。三个命令均通过 `scripts/portable-rebuild.cjs`，不要直接对已有发行目录运行 electron-builder。
+日常使用 `pnpm portable:dist` 同时生成自测目录版 `release/win-unpacked` 和客户 ZIP。`portable:dir` 只更新目录版，`portable:zip` 同样更新目录版和客户 ZIP。三个命令均通过 `scripts/portable-rebuild.cjs`。构建前在当前终端设置 `LED_ACTIVATION_BUILD_PRIVATE_KEY_FILE`，指向仓库外与游戏端内置公钥配对的 Ed25519 私钥。私钥只用于签署构建身份，不进入子构建进程或产物。
+
+客户 ZIP 每次正式生成都会获得新的发布 ID，需要重新激活。同一份 ZIP 重解压、移动目录或使用另一个 EXE 入口时，仍可沿用同一 Windows 用户在同一台电脑上取得的授权。本地目录版使用稳定身份，同机同用户重打包后可沿用既有授权。请交付 ZIP。
 
 每次构建都将两个入口放在同一发行目录；ZIP 也包含这两个文件。
 
@@ -29,10 +31,10 @@
 
 已有媒体和控制器目录为准，包括用户删除文件后留下的空目录；不会将默认媒体或默认控制器文件补回。没有旧发行包时，仍使用项目既有种子数据库、媒体来源及默认配置首次构建。
 
-入口先将旧 `data`、媒体和控制器目录完整备份至 `.build/portable-rebuild-*/snapshot`，记录 SHA-256 清单，然后构建至同一工作目录的 `output`。新 ZIP 从持久数据白名单生成，不包含授权、日志或会话缓存。机器授权的存储和迁移规则见 `portable-data.md`。
+入口先将旧 `data`、媒体和控制器目录完整备份至 `.build/portable-rebuild-*/snapshot`，记录 SHA-256 清单，然后分别构建到同一工作目录的 `development/output` 和 `release/output`。新 ZIP 从发布版本及持久数据白名单生成，不包含授权、日志或会话缓存。机器授权的存储和迁移规则见 `portable-data.md`。
 
 新目录版的完整性和保留文件校验通过后，再次确认旧包没有启动且文件内容未变化，才发布程序文件和 ZIP。已有 `data` 原位保留，避免打包器清理其内容。构建失败不会清理旧发行目录；发布中断时，快照和已校验构建仍保留在工作目录，可用于恢复数据或重新完成发布。
 
 每次构建的 `snapshot-manifest.json` 和 `result.json` 保留在工作目录，命令输出会显示具体路径。若进程异常终止留下 `release/.portable-rebuild.lock`，先确认没有进行中的打包任务，再移除该锁后重试。
 
-直接调用 electron-builder 仍是底层构建命令，不具备这里的数据保留流程。
+electron-builder 由打包脚本调用。构建钩子需要本次打包生成的标识清单。

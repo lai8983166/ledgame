@@ -10,9 +10,24 @@ import vm from 'node:vm'
 
 const require = createRequire(import.meta.url)
 const { resolveLaunchOptions, windowsSystemEnvironment, createBackendEnvironment,
-  backendArguments, verifyBackendIntegrity } = require('../electron/backend-protection.cjs')
+  backendArguments, packagedActivationEnvironment, verifyBackendIntegrity } = require('../electron/backend-protection.cjs')
 const main = await readFile(new URL('../electron/main.cjs', import.meta.url), 'utf8')
 const hash = value => createHash('sha256').update(value).digest('hex')
+
+test('packaged activation receives only the build identity pinned by the app archive', () => {
+  const resources = path.resolve('example', 'resources')
+  const manifestSha256 = hash('build identity')
+  const values = packagedActivationEnvironment(resources, () => ({ manifestSha256 }))
+  const env = createBackendEnvironment({ env: { LED_ACTIVATION_BUILD_REQUIRED: 'false',
+    LED_ACTIVATION_BUILD_MANIFEST: 'other', led_activation_build_sha256: 'other' }, values })
+  assert.deepEqual(Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('LED_'))), {
+    LED_ACTIVATION_BUILD_REQUIRED: 'true',
+    LED_ACTIVATION_BUILD_MANIFEST: path.join(resources, 'activation-build.json'),
+    LED_ACTIVATION_BUILD_SIGNATURE: path.join(resources, 'activation-build.sig'),
+    LED_ACTIVATION_BUILD_SHA256: manifestSha256,
+  })
+  assert.throws(() => packagedActivationEnvironment(resources, () => ({})), /发布标识损坏/)
+})
 
 test('packaged launches ignore alternate backend, runtime and renderer while development keeps them', () => {
   const env = { VITE_DEV_SERVER_URL: 'http://untrusted', LED_BACKEND_URL: 'http://untrusted:2',

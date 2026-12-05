@@ -63,6 +63,21 @@ function backendArguments(jarPath) {
   ]
 }
 
+function packagedActivationEnvironment(resourcesPath, loadManifest) {
+  try {
+    const { manifestSha256 } = loadManifest()
+    if (!/^[a-f0-9]{64}$/.test(manifestSha256)) throw new Error('Invalid activation build manifest hash')
+    return {
+      LED_ACTIVATION_BUILD_REQUIRED: 'true',
+      LED_ACTIVATION_BUILD_MANIFEST: path.join(resourcesPath, 'activation-build.json'),
+      LED_ACTIVATION_BUILD_SIGNATURE: path.join(resourcesPath, 'activation-build.sig'),
+      LED_ACTIVATION_BUILD_SHA256: manifestSha256,
+    }
+  } catch (cause) {
+    throw new Error('游戏端发布标识损坏，请重新安装完整程序。', { cause })
+  }
+}
+
 async function verifyBackendIntegrity(jarPath, loadManifest) {
   try {
     const manifest = loadManifest()
@@ -79,5 +94,5 @@ async function verifyBackendIntegrity(jarPath, loadManifest) {
 
 module.exports = {
   resolveLaunchOptions, windowsSystemEnvironment, createBackendEnvironment,
-  backendArguments, verifyBackendIntegrity,
+  backendArguments, packagedActivationEnvironment, verifyBackendIntegrity,
 }

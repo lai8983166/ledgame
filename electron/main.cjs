@@ -8,7 +8,7 @@ const { gameId: normalizeGameRecordId, exportGameRecord, importGameRecord } = re
 const { createLibraryFolder, importMediaFiles, resolveLibraryFolder } = require('./media-library-import.cjs')
 const { pathToFileURL } = require('node:url')
 const { app, BrowserWindow, clipboard, dialog, ipcMain: nativeIpcMain, Menu, nativeImage, protocol, shell, net: electronNet, screen } = require('electron')
-const { resolveLaunchOptions, createBackendEnvironment, backendArguments, verifyBackendIntegrity } = require('./backend-protection.cjs')
+const { resolveLaunchOptions, createBackendEnvironment, backendArguments, packagedActivationEnvironment, verifyBackendIntegrity } = require('./backend-protection.cjs')
 const { configureDataDirectory } = require('./portable-data.cjs')
 const { executableStartsGame } = require('./game-launch.cjs')
 const { resolveActivationStorage } = require('./activation-storage.cjs')
@@ -1345,6 +1345,9 @@ async function startEmbeddedBackend() {
   const selectedBackendBaseUrl = `http://127.0.0.1:${backendPort}`
   const savedApplicationSettings = await applicationSettings.get()
   const activationStorage = resolveActivationStorage({ app })
+  const activationBuildEnvironment = app.isPackaged
+    ? packagedActivationEnvironment(process.resourcesPath, () => require('./activation-build.generated.cjs'))
+    : {}
   const mediaRoot = getPackagedMediaRoot()
   const elc408ConfigDirectory = getElc408ConfigDirectory()
   const hasElc408Config =
@@ -1378,6 +1381,7 @@ async function startEmbeddedBackend() {
       LED_MEDIA_ROOT: mediaRoot,
       LED_ACTIVATION_DIRECTORY: activationStorage.directory,
       LED_ACTIVATION_LEGACY_DIRECTORIES: JSON.stringify(activationStorage.legacyDirectories),
+      ...activationBuildEnvironment,
       LED_BRIDGE_ENABLED: process.env.LED_BRIDGE_ENABLED || 'false',
       MEMBER_PLATFORM_BASE_URL: `http://${savedApplicationSettings.memberPlatformHost}:${savedApplicationSettings.memberPlatformPort}`,
       LED_ROOM_CONNECTION_ENABLED: process.env.LED_ROOM_CONNECTION_ENABLED ?? 'true',

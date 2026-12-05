@@ -124,6 +124,26 @@ async function smokePortableProtection(directory) {
     stop()
     await pause(500)
 
+    const buildManifest = path.join(appDirectory, 'resources', 'activation-build.json')
+    const originalManifest = fs.readFileSync(buildManifest)
+    try {
+      fs.appendFileSync(buildManifest, ' ')
+      const tamperedBuild = launch('tampered-build-identity')
+      await tamperedBuild.until(() => tamperedBuild.log().includes('Embedded backend is ready'))
+      const buildPort = tamperedBuild.log().match(/Embedded backend selected port (\d+)/)?.[1]
+      assert.ok(buildPort)
+      const buildBase = `http://127.0.0.1:${buildPort}`
+      const status = (await (await fetch(`${buildBase}/activation`)).json()).data
+      assert.equal(status.activated, false)
+      assert.equal(status.reasonCode, 'ACTIVATION_BUILD_INVALID')
+      assert.equal(status.machineCode, '')
+      assert.equal((await fetch(`${buildBase}/game-categories`)).status, 403)
+      summary.checks.push('Modified build identity cannot activate or access business endpoints')
+    } finally {
+      stop()
+      fs.writeFileSync(buildManifest, originalManifest)
+    }
+
     const jarSize = fs.statSync(jar).size
     fs.appendFileSync(jar, 'tampered')
     const tamperedJar = launch('tampered-jar')
