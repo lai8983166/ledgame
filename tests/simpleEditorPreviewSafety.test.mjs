@@ -75,8 +75,8 @@ test("Simple editor uses fit scaling without outer scrollbars or excess bottom p
     styleSource,
     /\.simple-editor-fit-content\.simple-editor-workspace\s*\{[^}]*padding-bottom:\s*0/s,
   );
-  assert.match(editorSource, /availableContentWidth \/ baseWidth/);
-  assert.match(editorSource, /availableContentHeight \/ baseHeight/);
+  assert.match(editorSource, /availableContentWidth \/ naturalWidth/);
+  assert.match(editorSource, /availableContentHeight \/ naturalHeight/);
   assert.match(editorSource, /content\.scrollWidth - content\.clientWidth/);
   assert.match(editorSource, /MIN_EDITOR_FIT_WIDTH \+ horizontalOverflow/);
   assert.doesNotMatch(

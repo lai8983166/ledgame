@@ -779,16 +779,17 @@ function measureEditorFit() {
   );
   const naturalWidth = MIN_EDITOR_FIT_WIDTH + horizontalOverflow;
   const naturalHeight = MIN_EDITOR_FIT_HEIGHT + verticalOverflow;
-  const baseWidth = Math.max(availableContentWidth, naturalWidth);
-  const baseHeight = Math.max(availableContentHeight, naturalHeight);
-  editorFitBaseWidth.value = baseWidth;
-  editorFitBaseHeight.value = baseHeight;
   const fitScale = Math.min(
-    availableContentWidth / baseWidth,
-    availableContentHeight / baseHeight,
+    availableContentWidth / naturalWidth,
+    availableContentHeight / naturalHeight,
     1,
   );
-  editorFitScale.value = Number(Math.max(fitScale, MIN_EDITOR_FIT_SCALE).toFixed(4));
+  const scale = Math.max(fitScale, MIN_EDITOR_FIT_SCALE);
+  // Lay out the grid across the remaining space on the non-limiting axis.
+  // The shared scale keeps matrix cells and controls proportional.
+  editorFitBaseWidth.value = Math.max(naturalWidth, Math.floor(availableContentWidth / scale));
+  editorFitBaseHeight.value = Math.max(naturalHeight, Math.floor(availableContentHeight / scale));
+  editorFitScale.value = scale;
   scheduleEditorLayoutDiagnostic();
   if (errorMessage.value || (document.value && editorFitCanReveal)) {
     editorFitReady.value = true;

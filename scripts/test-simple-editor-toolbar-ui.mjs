@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { EFFECT_SPRITE_NAMES } from '../src/lib/effectEditor.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { chromium } = createRequire(path.join(root, '../ledGame-platform/package.json'))('playwright');
 const cache = path.join(process.env.LOCALAPPDATA, 'ms-playwright');
 const chrome = (await readdir(cache)).filter(n => /^chromium-\d+$/.test(n)).sort().at(-1);
 const output = path.join(root, '.build/simple-editor-toolbar-ui');
@@ -15,7 +14,7 @@ const server = await createServer({ root, optimizeDeps:{include:['gifenc']}, ser
 await server.listen();
 const browser = await chromium.launch({ executablePath:path.join(cache,chrome,'chrome-win64/chrome.exe') });
 const page = await browser.newPage({ viewport:{width:1366,height:768} });
-await page.addInitScript(commonNames => {
+const initializeFixture = commonNames => {
   window.appLanguage = { get:async()=>'zh-CN',set:async v=>v,onChanged:()=>()=>{} };
   const p=(id,x,y,color=2)=>({id,x,y,color,points:[[0,0]]});
   const game={id:1,name:'Simple测试',type:'default',mode:'[1]',siteSizeWidth:16,siteSizeHeight:36,commonConfig:{},gif:{},
@@ -37,7 +36,9 @@ await page.addInitScript(commonNames => {
     {id:10,name:'测试精灵',color:2,width:3,height:3,points:[[0,0],[2,2]]}]})};
   window.mediaLibrary={list:async()=>({items:['pass.mp3','retry.mp3','pass.gif','fail.gif'].map(name=>({name,relativePath:name,kind:'file',mediaType:name.endsWith('.mp3')?'audio':'image'}))}),
     getPreviewUrl:async name=>({mediaType:name.endsWith('.mp3')?'audio':'image',url:name.endsWith('.mp3')?'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=':'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="36"/%3E'})};
-},Object.values(EFFECT_SPRITE_NAMES).flat());
+};
+const commonSpriteNames = Object.values(EFFECT_SPRITE_NAMES).flat();
+await page.addInitScript(initializeFixture, commonSpriteNames);
 const errors=[],passed=[];
 page.on('pageerror',error=>errors.push(error.message));
 const button=name=>page.getByRole('button',{name,exact:true});
@@ -53,7 +54,79 @@ const mount=async()=>{
 };
 async function check(name,fn){if(process.env.TEST_CASE && !name.includes(process.env.TEST_CASE))return;await fn();passed.push(name);console.log('通过：'+name);}
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`, {waitUntil:'domcontentloaded',timeout:90000});
+  const harnessUrl = `http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`;
+  await check('视口宽高适配：1080p 125% 缩放及窗口尺寸变化后面板铺满', async () => {
+    const fullHdAt125Percent = { width: 1536, height: 864 };
+    const cases = [
+      { dpr: 1, sizes: [{ width: 1920, height: 1080 }] },
+      { dpr: 1.25, sizes: [
+        fullHdAt125Percent,
+        { width: 1536, height: 828 }, // Leave room for the Windows taskbar.
+        { width: 1100, height: 720 },
+        { width: 2200, height: 720 },
+        { width: 900, height: 1024 },
+        fullHdAt125Percent,
+      ] },
+      { dpr: 1.75, sizes: [{ width: 1097, height: 617 }] },
+      { dpr: 3, sizes: [{ width: 640, height: 360 }] },
+    ];
+    for (const { dpr, sizes } of cases) {
+      const scaledPage = await browser.newPage({ viewport: sizes[0], deviceScaleFactor: dpr });
+      scaledPage.on('pageerror', error => errors.push(error.message));
+      try {
+        await scaledPage.addInitScript(initializeFixture, commonSpriteNames);
+        await scaledPage.goto(harnessUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+        await scaledPage.waitForFunction(() => window.mountComponent);
+        await scaledPage.evaluate(() => window.mountComponent('SimpleGameEditorView', { gameId: 1 }, { applicationShell: true }));
+        await scaledPage.waitForFunction(() => window.getComponentSetup()?.editorFitReady);
+
+        for (const size of sizes) {
+          await scaledPage.setViewportSize(size);
+          const geometry = await scaledPage.evaluate(async () => {
+            // Let the viewport ResizeObserver and queued fit measurement run.
+            for (let frame = 0; frame < 3; frame++) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+            const viewport = document.querySelector('.simple-editor-fit-viewport').getBoundingClientRect();
+            const editor = document.querySelector('.simple-editor-fit-content').getBoundingClientRect();
+            const panels = ['.editor-left', '.editor-center', '.editor-right'].map(selector => {
+              const panel = document.querySelector(selector).getBoundingClientRect();
+              return {
+                selector,
+                width: panel.width,
+                height: panel.height,
+                left: panel.left - editor.left,
+                right: editor.right - panel.right,
+                top: panel.top - editor.top,
+                bottom: editor.bottom - panel.bottom,
+              };
+            });
+            return {
+              dpr: window.devicePixelRatio,
+              left: editor.left - viewport.left,
+              right: viewport.right - editor.right,
+              top: editor.top - viewport.top,
+              bottom: viewport.bottom - editor.bottom,
+              panels,
+            };
+          });
+          const details = JSON.stringify({ size, ...geometry });
+          assert.equal(geometry.dpr, dpr, details);
+          for (const gap of [geometry.left, geometry.right, geometry.top]) {
+            assert.ok(Math.abs(gap - 12) <= 1, details);
+          }
+          assert.ok(geometry.bottom >= 3 && geometry.bottom <= 13, details);
+          for (const panel of geometry.panels) {
+            assert.ok(panel.width > 0 && panel.height > 0, details);
+            assert.ok(Math.min(panel.left, panel.right, panel.top, panel.bottom) >= -1, details);
+          }
+        }
+      } finally {
+        await scaledPage.close();
+      }
+    }
+  });
+  await page.goto(harnessUrl, {waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(()=>window.mountComponent);
   await mount();
   await check('小屏编辑高度：压缩导航与帧序列、无常驻反馈、保存删除旋转顺序及错误不挤占面板',async()=>{
