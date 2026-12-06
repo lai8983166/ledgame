@@ -276,9 +276,9 @@ onMounted(async()=>{
 onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval(balanceTimer);removeState?.();removeFrame?.();window.removeEventListener('keydown',scanKey);});
 </script>
 <template>
-  <section class="workspace editor-debug-workspace">
-    <header><button class="soft-button" :disabled="busy" @click="exit">{{exitLabel || t('editorDebug.exit')}}</button><h1>{{game.displayName || game.name}}</h1></header>
+  <section class="workspace editor-debug-workspace" :class="{ 'editor-debug-workspace--rank': isRank }">
     <div class="debug-workspace-columns">
+      <header><button class="soft-button" :disabled="busy" @click="exit">{{exitLabel || t('editorDebug.exit')}}</button><h1>{{game.displayName || game.name}}</h1></header>
       <aside class="debug-workspace-controls">
         <!-- <label><span>{{t('editorDebug.method')}}</span><select v-model="options.launchMethod" :disabled="busy || active || !!preparation"><option value="debug">{{t('editorDebug.direct')}}</option><option value="wristband">{{t('editorDebug.wristband')}}</option></select></label> -->
         <label><span>{{t('editorDebug.players')}}</span><select v-model.number="options.userCount" data-testid="debug-player-count" :disabled="busy || active || !!preparation"><option v-for="count in playerCounts" :key="count" :value="count">{{count}}</option></select></label>
@@ -331,7 +331,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
         </div>
         <p v-if="state.terminationReason || completedSession">{{t('editorDebug.finished')}}</p>
       </aside>
-      <div class="debug-workspace-rgb"><DebugLightBoard :floor-height-ratio="isRank ? 0.95 : undefined" :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
+      <div class="debug-workspace-rgb"><DebugLightBoard :floor-height-ratio="isRank ? 1 : undefined" :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
     </div>
     <div v-if="scanOpen" class="debug-scan-backdrop"><section ref="scanPrompt" tabindex="-1" role="dialog" aria-modal="true" :aria-label="t('editorDebug.scan')"><h2>{{t('editorDebug.scan')}}</h2><p>{{t('editorDebug.scanHint')}}</p><p v-if="error" class="error-line">{{error}}</p><button class="soft-button" :disabled="busy" @click="scanOpen=false;scanBuffer=''">{{t('common.cancel')}}</button></section></div>
     <div v-if="hardwareNotice" class="debug-hardware-backdrop" @click.self="closeHardwareNotice">
@@ -346,10 +346,17 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
 .debug-hardware-backdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:var(--ui-overlay)}
 .debug-hardware-dialog{display:flex;align-items:center;gap:32px;padding:24px 28px;background:var(--ui-elevated);border:1px solid var(--ui-border);border-radius:12px;box-shadow:var(--ui-shadow)}
 .debug-hardware-dialog p{margin:0;font-size:20px;font-weight:600}
-.editor-debug-workspace{width:100%;height:100%;margin:0;min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px 24px;gap:14px;overflow:hidden}
-header{display:flex;align-items:center;gap:16px;flex-shrink:0}
-h1{font-size:24px;margin:0}
-.debug-workspace-columns{flex:1;min-height:0;display:grid;grid-template-columns:clamp(420px,32vw,560px) minmax(0,1fr);gap:22px}
+.editor-debug-workspace{width:100%;height:100%;margin:0;min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px 24px;overflow:hidden}
+.editor-debug-workspace--rank{padding-block:8px 4px}
+header{grid-column:1/-1;grid-row:1;display:flex;align-items:center;gap:16px;min-width:0}
+header button{flex-shrink:0}
+h1{font-size:24px;margin:0;overflow-wrap:anywhere}
+.debug-workspace-columns{flex:1;min-height:0;display:grid;grid-template-columns:clamp(420px,32vw,560px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:14px 22px}
+.debug-workspace-controls{grid-column:1;grid-row:2}
+.debug-workspace-rgb{grid-column:2;grid-row:2}
+.editor-debug-workspace--rank header{grid-column:1;margin-block-start:8px}
+.editor-debug-workspace--rank .debug-workspace-controls{margin-block-end:12px}
+.editor-debug-workspace--rank .debug-workspace-rgb{grid-row:1 / -1}
 .debug-workspace-controls{display:flex;flex-direction:column;overflow:auto;min-width:0;min-height:0;padding:20px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:12px}
 .debug-workspace-controls label{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,52%);align-items:center;gap:16px;margin-bottom:14px}
 .debug-workspace-controls label span{min-width:0;overflow-wrap:anywhere}
@@ -379,12 +386,15 @@ h1{font-size:24px;margin:0}
 .debug-scan-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--ui-overlay)}
 .debug-scan-backdrop section{padding:32px;max-width:500px;background:var(--ui-base);border-radius:12px;outline:none}
 @media(max-width:1000px){
-  .debug-workspace-columns{grid-template-columns:minmax(300px,40%) minmax(0,1fr);gap:14px}
+  .debug-workspace-columns{grid-template-columns:minmax(300px,40%) minmax(0,1fr);column-gap:14px}
   .debug-workspace-controls{padding:16px}
   .debug-workspace-controls label{grid-template-columns:minmax(0,1fr) minmax(0,52%);gap:10px}
 }
 @media(max-width:750px){
-  .debug-workspace-columns{grid-template-columns:minmax(240px,44%) minmax(0,1fr);gap:10px}
+  .debug-workspace-columns{grid-template-columns:minmax(240px,44%) minmax(0,1fr);column-gap:10px}
   .editor-debug-workspace{padding:8px}
+  .editor-debug-workspace--rank{padding-block:4px}
+  .editor-debug-workspace--rank header{margin-block-start:4px}
+  .editor-debug-workspace--rank .debug-workspace-controls{margin-block-end:4px}
 }
 </style>

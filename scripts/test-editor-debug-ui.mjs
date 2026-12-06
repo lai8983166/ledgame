@@ -466,7 +466,7 @@ try{
     for(const [width,height] of [[1366,768],[1920,1080],[2560,1440]]){await page.setViewportSize({width,height});await page.waitForTimeout(100);
       const canvas=await page.locator('canvas').boundingBox();assert.ok(canvas.y+canvas.height<=height);assert.equal(canvas.width,canvas.height);
       const container=await page.locator('.debug-workspace-rgb').boundingBox();
-      assert.ok(Math.abs(canvas.height-container.height*.95)<1);
+      assert.ok(Math.abs(canvas.height-container.height)<1);
       await page.screenshot({path:path.join(output,`rank-${width}.png`)});}
     await button('退出调试，返回编辑').click();await page.setViewportSize({width:1366,height:768});
   });
@@ -514,10 +514,16 @@ try{
       await page.evaluate(game=>window.mountComponent('EditorDebugWorkspace',{game},{applicationShell:true}),game);
       await button('开始游戏').click();
       await page.evaluate(([width,height])=>window.fixture.frame({width,height,rgb:Array(width*height*3).fill(120)}),[columns,rows]);
-      for(const [width,height] of [[1366,768],[1920,1080],[2560,1440],[1280,600],[960,640]]){
+      for(const [width,height] of [[1366,768],[1920,1080],[2560,1440],[3072,1688],[1280,600],[960,640],[720,950]]){
         await page.setViewportSize({width,height});await page.waitForTimeout(150);
         const canvas=await page.locator('canvas').boundingBox();
         const board=await page.locator('.debug-light-board').boundingBox();
+        const header=await page.locator('.editor-debug-workspace header').boundingBox();
+        const controls=await page.locator('.debug-workspace-controls').boundingBox();
+        assert.ok(board.y<=header.y && header.y-board.y<=8);
+        assert.ok(board.y+board.height>controls.y+controls.height);
+        const expectedHeight=Math.min(board.height,board.width*rows/columns);
+        assert.ok(Math.abs(canvas.height-expectedHeight)<1,JSON.stringify({canvas,board,expectedHeight}));
         assert.ok(canvas.y+canvas.height<=height && canvas.y+canvas.height<=board.y+board.height+1,JSON.stringify({width,height,canvas,board}));
         assert.equal(await page.locator('.editor-debug-workspace').evaluate(el=>el.scrollHeight<=el.clientHeight),true);
         assert.equal(await page.locator('.app-shell').evaluate(el=>el.scrollHeight<=el.clientHeight),true);
