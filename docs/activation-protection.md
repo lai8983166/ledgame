@@ -14,6 +14,8 @@
 
 打包版忽略 `VITE_DEV_SERVER_URL`、`LED_BACKEND_URL`、`LED_RUNTIME_STATE_URL`，始终加载包内页面并启动经过校验的内嵌后端。未打包的开发环境仍支持这些联调入口。
 
+运行 `pnpm dev` 会加载 Vite 页面并启动 `build-resources` 中的内嵌后端。还未准备构建资源时，先运行 `pnpm portable:prepare`。需要连接另起的联调后端时，再显式设置 `LED_BACKEND_URL`。
+
 Java 子进程只接收明确列出的系统和业务变量，以及启动器生成的端口、数据库、媒体与授权目录、会员平台地址。不会继承 JVM agent 选项、Spring JSON、外部配置位置或任意 `LED_*`、`ELC408_*` 变量。Windows 系统目录来自 Electron 已加载的 KERNEL32 模块，子进程使用固定系统 PATH，机器码读取使用系统目录中的绝对 `reg.exe` 路径。
 
 内嵌后端命令行固定从 classpath 加载配置、使用 default profile、监听 `127.0.0.1`，并关闭 H2 控制台、API 文档、Swagger UI、Knife4j 及默认静态资源映射。应用目录和 `config/` 下的外部 Spring 配置不会覆盖这些设置。原先依赖 `SPRING_APPLICATION_JSON` 或 acceptance profile 注入的打包版模拟验收方式需改用开发环境或专用测试构建，正式发行包不保留这些入口。

@@ -79,7 +79,7 @@ const {
 
 const launchOptions = resolveLaunchOptions(app.isPackaged)
 const isDev = Boolean(launchOptions.devServerUrl)
-const shouldUseEmbeddedBackend = !isDev && !launchOptions.backendUrl
+const shouldUseEmbeddedBackend = !launchOptions.backendUrl
 const preferredBackendPort = Number(process.env.LED_PORTABLE_BACKEND_PORT || 37680)
 let framePort = Number(process.env.LED_DEBUG_TCP_PORT || 3002)
 const runtimeStateThrottleMs = Number(process.env.LED_RUNTIME_STATE_THROTTLE_MS || 100)
