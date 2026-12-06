@@ -170,19 +170,19 @@ try {
     assert.equal(await button('复制当前帧到所有帧').count(),0);
     for(const name of ['导出当前关卡','导入关卡']){assert.equal(await page.locator('.editor-toolbar').getByRole('button',{name,exact:true}).count(),1);assert.equal(await page.locator('.frame-icon-actions').getByRole('button',{name,exact:true}).count(),0);}
   });
-  await check('颜色复制图标普通、悬停和禁用均对应绿蓝红紫',async()=>{
+  await check('颜色复制图标普通、悬停和禁用均对应绿蓝紫且无红色复制入口',async()=>{
     await page.evaluate(()=>{
       const editor=window.getComponentSetup();
       Object.assign(editor.document,{color0:'#00ff00',color1:'#4080ff',color2:'#ff4040',color3:'#ff00ff'});
       editor.activeFrame.matrix=[0,1,2,3].map(color=>({id:`color-${color}`,x:color,y:0,color,points:[[0,0]]}));
       editor.frames.push({repeatTimes:1,matrix:[]});
     });
-    const expected=['rgb(0, 255, 0)','rgb(64, 128, 255)','rgb(255, 64, 64)','rgb(255, 0, 255)'];
+    const expected=['rgb(0, 255, 0)','rgb(64, 128, 255)','rgb(255, 0, 255)'];
     const waitForColors=()=>page.waitForFunction(expected=>[...document.querySelectorAll('.color-copy-button svg rect:first-child')].every((node,index)=>getComputedStyle(node).fill===expected[index]),expected);
     await waitForColors();
     const controls=page.locator('.color-copy-button');
-    assert.equal(await controls.count(),4);
-    for(let index=0;index<4;index++){
+    assert.equal(await controls.count(),3);
+    for(let index=0;index<expected.length;index++){
       const control=controls.nth(index),icon=control.locator('svg rect').first();
       assert.equal(await control.isEnabled(),true);
       assert.equal(await icon.evaluate(node=>getComputedStyle(node).fill),expected[index]);
@@ -195,7 +195,7 @@ try {
     const resting=await controls.evaluateAll(nodes=>nodes.map(n=>{const s=getComputedStyle(n);return [s.color,s.backgroundColor,s.borderColor,s.opacity,s.boxShadow];}));
     await page.evaluate(()=>window.getComponentSetup().activeFrame.matrix=[]);
     await waitForColors();
-    for(let index=0;index<4;index++){
+    for(let index=0;index<expected.length;index++){
       const control=controls.nth(index);
       assert.equal(await control.isDisabled(),true);
       assert.equal(await control.locator('svg rect').first().evaluate(node=>getComputedStyle(node).fill),expected[index]);

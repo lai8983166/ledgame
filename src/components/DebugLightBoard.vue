@@ -4,7 +4,7 @@ import {useI18n} from 'vue-i18n';
 import DebugLedCanvas from './DebugLedCanvas.vue';
 import {debugPeripheralBoard,debugPeripheralMarkerLimit} from '../lib/debugPeripheralLights.js';
 import {buildPixelLightPreview} from '../lib/pixelLightLayout.js';
-const props=defineProps({pixels:{type:Array,required:true},layout:Object,runtime:Object,hoverCell:Object,disabled:Boolean});
+const props=defineProps({pixels:{type:Array,required:true},layout:Object,runtime:Object,hoverCell:Object,disabled:Boolean,floorHeightRatio:Number});
 const emit=defineEmits(['cell-click','hover-cell','clear-hover','circle-click']);
 const {t}=useI18n({useScope:'global'});
 const host=ref(null),size=ref({width:0,height:0});
@@ -13,6 +13,9 @@ const geometry=computed(()=>board.value || buildPixelLightPreview({},props.pixel
 const baseScale=computed(()=>{
   const width=Math.max(0,size.value.width-12),height=Math.max(0,size.value.height-12);
   const {floor,canvasWidth,canvasHeight}=geometry.value;
+  if(props.floorHeightRatio && !board.value){
+    return Math.max(0,Math.min(size.value.width/floor.width,size.value.height*props.floorHeightRatio/floor.height));
+  }
   const originalScale=Math.min(width/canvasWidth,height/canvasHeight);
   const margins=2*Math.min(20,size.value.width*.1,size.value.height*.1);
   return Math.max(0,Math.min(originalScale*1.5,(width-margins)/floor.width,(height-margins)/floor.height));
@@ -23,6 +26,7 @@ const baseMargin=computed(()=>{
 });
 const baseDiameter=markerSize=>Math.min(18,markerSize*baseScale.value,baseMargin.value*.42);
 const lightMargin=computed(()=>{
+  if(props.floorHeightRatio && !board.value)return 0;
   // Reserve two lanes for the largest supported marker on every board.
   const largest=baseDiameter(debugPeripheralMarkerLimit(geometry.value.cellSize));
   return Math.max(baseMargin.value,largest*2/.42);
@@ -30,6 +34,7 @@ const lightMargin=computed(()=>{
 const wallGap=computed(()=>lightMargin.value*.2);
 const sceneMargin=computed(()=>lightMargin.value+wallGap.value);
 const scale=computed(()=>{
+  if(props.floorHeightRatio && !board.value)return baseScale.value;
   const {floor}=geometry.value;
   return Math.max(0,Math.min(baseScale.value,(size.value.width-12-2*sceneMargin.value)/floor.width,
     (size.value.height-12-2*sceneMargin.value)/floor.height));

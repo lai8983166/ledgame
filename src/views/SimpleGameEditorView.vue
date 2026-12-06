@@ -3599,17 +3599,6 @@ function formatRuntimeSummary(value) {
               >
                 <EditorActionIcon name="copy-color" />
               </button>
-              <button
-                class="soft-button compact-button object-icon-button color-copy-button color-copy-red"
-                :style="{ color: colorOptions[2].value }"
-                :disabled="frames.length <= 1 || frameColorObjectCounts[2] === 0"
-                type="button"
-                :title="t('simple.redCopyTitle')"
-                :aria-label="t('simple.redToAll')"
-                @click="copyColorObjectsToAllFrames(2)"
-              >
-                <EditorActionIcon name="copy-color" />
-              </button>
                 <button
                   class="soft-button compact-button object-icon-button color-copy-button color-copy-pink"
                 :style="{ color: colorOptions[3].value }"

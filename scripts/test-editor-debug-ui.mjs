@@ -215,9 +215,9 @@ try{
     const baseLevel=game.levels[0];
     await mount('EditorDebugWorkspace',{game:{...game,globalTimeLimit:true,globalTimeLimitValue:120,
       levels:[{...baseLevel,durationSeconds:25},{...baseLevel,durationSeconds:35},{...baseLevel,durationSeconds:45}]}});
-    const time=label=>page.getByText(label,{exact:true}).locator('xpath=following-sibling::dd[1]');
-    assert.match(await time('总时间限制').innerText(),/^120\s*秒$/);
-    assert.match(await time('时间限制').innerText(),/^25\s*秒$/);
+    const time=label=>page.getByText(label+':',{exact:true}).locator('xpath=following-sibling::dd[1]');
+    assert.match(await time('总时间限制(秒)').innerText(),/^120$/);
+    assert.match(await time('时间限制(秒)').innerText(),/^25$/);
     await button('开始游戏').click();
     await page.evaluate(async()=>window.fixture.update({...((await window.ledGame.gameState()).data),
       currentStageIndex:0,gameplay:{players:[
@@ -227,9 +227,9 @@ try{
     assert.match(await page.locator('.debug-player i + span').first().innerText(),/^玩家1/);
     assert.match(await page.locator('.debug-player i + span').last().innerText(),/^玩家2/);
     await page.locator('[data-debug-level="1"]').click();
-    assert.match(await time('时间限制').innerText(),/^35\s*秒$/);
+    assert.match(await time('时间限制(秒)').innerText(),/^35$/);
     await page.locator('[data-debug-level="2"]').click();
-    assert.match(await time('时间限制').innerText(),/^45\s*秒$/);
+    assert.match(await time('时间限制(秒)').innerText(),/^45$/);
     assert.deepEqual((await page.evaluate(()=>window.fixture.requests))
       .filter(([kind,request])=>kind==='command' && request.command==='switchlevel')
       .slice(-2).map(([,request])=>request.levelIndex),[1,2]);
@@ -245,7 +245,7 @@ try{
       {label:'第二关',option:{lifeLimitMode:'LIMITED',lifeLimitValue:5}}];
     game.globalLifeLimit=true;
     await mount('EditorDebugWorkspace',{game});
-    const life=page.locator('.debug-workspace-controls > dl dt').filter({hasText:'生命值'}).locator('xpath=following-sibling::dd[1]');
+    const life=page.getByText('剩余生命值:',{exact:true}).locator('xpath=following-sibling::dd[1]');
     assert.equal(await life.innerText(),'3');
     await page.getByText('闯关模式',{exact:true}).waitFor();
     await page.locator('[data-debug-level="1"]').click();
@@ -260,11 +260,17 @@ try{
     for(const [levelIndex,stageLife] of [[0,2],[1,5],[1,0]]){
       await page.evaluate(async({levelIndex,stageLife})=>{
         window.fixture.update({...(await window.ledGame.gameState()).data,engineState:'RUNNING',startingStandby:false,currentStageIndex:levelIndex,
-          gameplay:{levelIndex,stageLife,globalLife:18,life:18}});
+          gameplay:{levelIndex,stageLife,globalLife:18,life:18,score:12,stageScore:4,targetCount:10,completedTargetCount:3}});
       },{levelIndex,stageLife});
       assert.equal(await page.locator('[data-debug-level="'+levelIndex+'"]').getAttribute('aria-pressed'),'true');
       assert.equal(await life.innerText(),String(stageLife));
+      const value=label=>page.getByText(label+':',{exact:true}).locator('xpath=following-sibling::dd[1]').innerText();
+      assert.equal(await value('生命值'),levelIndex===0?'3':'5');
+      assert.equal(await value('总得分'),'12');
+      assert.equal(await value('剩余分数'),'7');
+      assert.equal(await value('关卡得分'),'4 / 10');
     }
+    await page.locator('.debug-game-information').screenshot({path:path.join(output,'simple-information.png')});
     await page.evaluate(async()=>window.fixture.update({...(await window.ledGame.gameState()).data,
       engineState:'STOPPED',terminationReason:'NATURAL_FAILURE'}));
     await page.waitForFunction(async()=>(await window.ledGame.gameState()).data.engineState==='IDLE');
@@ -339,7 +345,7 @@ try{
     assert.ok((await page.evaluate(()=>window.fixture.requests)).some(r=>r[0]==='command'&&r[1].command==='tileinput'));
     await button('重新开始').click();await page.evaluate(()=>window.fixture.failStop=true);await button('退出调试，返回编辑').click();assert.equal(await page.locator('[role=alert]').innerText(),'停止失败');
     await page.evaluate(()=>window.fixture.failStop=false);await button('退出调试，返回编辑').click();assert.equal((await page.evaluate(()=>window.componentEvents)).at(-1)[0],'exit');
-    assert.notEqual(await page.locator('.debug-workspace-controls > dl dt').filter({hasText:'游戏剩余秒数'}).locator('xpath=following-sibling::dd[1]').innerText(),'无限');
+    assert.notEqual(await page.getByTestId('debug-countdown').innerText(),'无限');
     await mount('GameWiringDialog',{width:8,height:8});assert.deepEqual(await page.evaluate(()=>window.fixture.listeners()),[0,0]);
   });
   await check('真实 UID 加回车，多人刷卡数量、重复卡、取消不算成功、普通输入不被扫描捕获',async()=>{
@@ -419,26 +425,28 @@ try{
   await check('8×8 Rank：玩家颜色与得分、无生命值、三种视口完整显示',async()=>{
     const game=await page.evaluate(()=>window.fixture.rank);await mount('EditorDebugWorkspace',{game});await button('开始游戏').click();
     await page.evaluate(()=>window.fixture.update({engineState:'RUNNING',sessionId:window.fixture.requests.filter(r=>r[0]==='confirm').at(-1)[1],
-      gameTime:{mode:'UNLIMITED'},gameplay:{remainingMillis:12500,players:[{playerNumber:1,color:'#ff0000',totalScore:6,memberPoints:4},{playerNumber:2,color:'#00ff00',totalScore:2,memberPoints:0}]}}));
-    assert.equal(await page.locator('.debug-player').count(),2);assert.match(await page.locator('.debug-player').first().innerText(),/6.*4/);
-    assert.equal(await page.locator('.debug-workspace-controls > dl dt').filter({hasText:'生命值'}).locator('xpath=following-sibling::dd[1]').innerText(),'—');
-    assert.equal(await page.locator('.debug-workspace-controls > dl dt').filter({hasText:'游戏剩余秒数'}).locator('xpath=following-sibling::dd[1]').innerText(),'13');
+      gameTime:{mode:'UNLIMITED'},gameplay:{remainingMillis:12500,players:[{playerNumber:1,color:'#ff0000',totalScore:6,stageScore:3,memberPoints:4},{playerNumber:2,color:'#00ff00',totalScore:2,stageScore:1,memberPoints:0}]}}));
+    assert.equal(await page.locator('.debug-player').count(),2);assert.equal(await page.locator('.debug-player strong').first().innerText(),'3');
+    assert.equal(await page.getByText('总得分:',{exact:true}).locator('xpath=following-sibling::dd[1]').innerText(),'8');
+    assert.equal(await page.getByText('生命值:',{exact:true}).count(),0);
+    assert.equal(await page.getByTestId('debug-countdown').innerText(),'00:13');
     await page.evaluate(async()=>window.fixture.update({...(await window.ledGame.gameState()).data,gameTime:{mode:'LIMITED',remainingMillis:6000}}));
-    assert.equal(await page.locator('.debug-workspace-controls > dl dt').filter({hasText:'游戏剩余秒数'}).locator('xpath=following-sibling::dd[1]').innerText(),'6');
+    assert.equal(await page.getByTestId('debug-countdown').innerText(),'00:06');
     for(const [width,height] of [[1366,768],[1920,1080],[2560,1440]]){await page.setViewportSize({width,height});await page.waitForTimeout(100);
       const canvas=await page.locator('canvas').boundingBox();assert.ok(canvas.y+canvas.height<=height);assert.equal(canvas.width,canvas.height);
+      const container=await page.locator('.debug-workspace-rgb').boundingBox();
+      assert.ok(Math.abs(canvas.height-container.height*.9)<1);
       await page.screenshot({path:path.join(output,`rank-${width}.png`)});}
     await button('退出调试，返回编辑').click();await page.setViewportSize({width:1366,height:768});
   });
-  await check('同场地RGB矩阵有无符号灯及Simple/Rank视觉尺寸一致',async()=>{
-    const simple=await page.evaluate(()=>window.fixture.simple),rank=await page.evaluate(()=>window.fixture.rank);
+  await check('同场地Simple矩阵有无符号灯的视觉尺寸一致',async()=>{
+    const simple=await page.evaluate(()=>window.fixture.simple);
     const layout={form:{open:1,topWallPixelLightNum:1,rightWallPixelLightNum:1,bottomWallPixelLightNum:1,leftWallPixelLightNum:1}};
     const denseLayout={form:{open:1,topWallPixelLightNum:16,rightWallPixelLightNum:36,bottomWallPixelLightNum:16,leftWallPixelLightNum:36}};
     const fixtures=[
       ['simple-no-lights',simple,undefined,0],
       ['simple-lights',simple,layout,4],
       ['simple-dense-lights',simple,denseLayout,104],
-      ['rank-no-lights',rank,undefined,0],
     ];
     for(const [width,height] of [[1366,768],[1920,1080],[1280,600]]){
       await page.setViewportSize({width,height});const boxes=[];

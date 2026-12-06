@@ -61,27 +61,40 @@ const gameplay=computed(()=>state.value.gameplay || (state.value.engineState==='
 const selectedLevelIndex=computed(()=>active.value && Number.isInteger(state.value.currentStageIndex)
   ? state.value.currentStageIndex : options.startLevel-1);
 const stageOption=computed(()=>normalizeLevelOption(levelList.value[selectedLevelIndex.value]?.option));
+const isRank=computed(()=>props.game.type==='rank');
+const rankPlayers=computed(()=>{
+  if(!isRank.value)return [];
+  const live=gameplay.value.players;
+  const players=live?.length ? [...live].sort((a,b)=>a.playerNumber-b.playerNumber)
+    : Array.from({length:options.userCount},(_,index)=>({playerNumber:index+1}));
+  return players.map(player=>({playerNumber:player.playerNumber,
+    color:player.color ?? props.game.palette?.[player.playerNumber-1] ?? '#888',
+    stageScore:player.stageScore ?? player.score ?? 0,totalScore:player.totalScore ?? player.score ?? 0}));
+});
+const totalScore=computed(()=>gameplay.value.score ?? rankPlayers.value.reduce((sum,player)=>sum+player.totalScore,0));
+const currentStageGameplay=computed(()=>gameplay.value.levelIndex===selectedLevelIndex.value
+  && !startingStandby.value && state.value.engineState!=='STARTING' ? gameplay.value : {});
+const remainingTargets=computed(()=>currentStageGameplay.value.targetCount == null ? '—'
+  : Math.max(0,currentStageGameplay.value.targetCount-(currentStageGameplay.value.completedTargetCount ?? 0)));
+const stageGoal=computed(()=>stageOption.value.passLevelScore > 0 ? stageOption.value.passLevelScore
+  : currentStageGameplay.value.targetCount);
 const globalTimeLimit=computed(()=>props.game.globalTimeLimit
-  ? t('touch.secondsCount',{value:props.game.globalTimeLimitValue}) : t('editorDebug.unlimited'));
+  ? props.game.globalTimeLimitValue : t('editorDebug.unlimited'));
 const stageTimeLimit=computed(()=>{
   const level=levelList.value[selectedLevelIndex.value];
   if(!level)return '—';
   if(props.game.type==='rank')return level.durationSeconds>0
-    ? t('touch.secondsCount',{value:level.durationSeconds}) : t('editorDebug.unlimited');
+    ? level.durationSeconds : t('editorDebug.unlimited');
   const {timeLimitMode,timeLimitValue}=stageOption.value;
   if(timeLimitMode==='CYCLE_COUNT')return t('touch.cycleCount',{value:timeLimitValue});
-  if(timeLimitMode==='CYCLE_SECONDS')return t('touch.secondsCount',{value:timeLimitValue});
+  if(timeLimitMode==='CYCLE_SECONDS')return timeLimitValue;
   return t('editorDebug.unlimited');
 });
+const stageLifeLimit=computed(()=>!levelList.value[selectedLevelIndex.value] ? '—'
+  : stageOption.value.lifeLimitMode==='UNLIMITED' ? t('editorDebug.unlimited') : stageOption.value.lifeLimitValue);
 const stageLife=computed(()=>{
-  const index=selectedLevelIndex.value;
-  const level=levelList.value[index];
-  if(props.game.type==='rank' || !level)return '—';
-  const option=stageOption.value;
-  if(option.lifeLimitMode==='UNLIMITED')return t('editorDebug.unlimited');
-  const live=state.value.gameplay;
-  if(active.value && !startingStandby.value && state.value.engineState!=='STARTING' && live?.levelIndex===index && live.stageLife!=null)return live.stageLife;
-  return option.lifeLimitValue;
+  if(stageOption.value.lifeLimitMode==='UNLIMITED')return stageLifeLimit.value;
+  return currentStageGameplay.value.stageLife ?? stageLifeLimit.value;
 });
 const lastGameTime=ref(null);
 const countdown=computed(()=>{
@@ -95,6 +108,12 @@ const countdown=computed(()=>{
   if(time)return time.mode==='LIMITED'?Math.ceil((time.remainingMillis || 0)/1000):t('editorDebug.unlimited');
   if(props.game.type==='rank' && props.game.levels?.[Math.max(0,options.startLevel-1)]?.durationSeconds>0)return props.game.levels[options.startLevel-1].durationSeconds;
   return props.game.globalTimeLimit?props.game.globalTimeLimitValue:t('editorDebug.unlimited');
+});
+const countdownClock=computed(()=>{
+  const seconds=countdown.value;
+  return typeof seconds==='number'
+    ? [Math.floor(seconds/60),seconds%60].map(value=>String(value).padStart(2,'0')).join(':')
+    : seconds;
 });
 let removeState,removeFrame,balanceTimer,alive=true,scanBuffer='';
 function apply(result){
@@ -254,15 +273,37 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
           <button class="soft-button" :disabled="busy || !sessionId" @click="restart"><span v-if="showStartupGear" class="debug-startup-gear" aria-hidden="true">⚙</span>{{t('editorDebug.restart')}}</button>
         </div>
         <p v-if="error" class="error-line" role="alert">{{error}}</p><p v-if="hardwareWarning" class="error-line">{{hardwareWarning}}</p>
-        <dl><dt>{{t('editorDebug.score')}}</dt><dd>{{gameplay.score ?? '—'}}</dd><dt>{{t('editorDebug.life')}}</dt><dd>{{stageLife}}</dd><dt>{{t('editorDebug.points')}}</dt><dd>{{gameplay.memberPoints ?? '—'}}</dd><dt>{{t('editorDebug.time')}}</dt><dd>{{countdown}}</dd>
-          <dt>{{t('editorDebug.globalTimeLimit')}}</dt><dd>{{globalTimeLimit}}</dd>
-          <dt>{{t('editorDebug.stageTimeLimit')}}</dt><dd>{{stageTimeLimit}}</dd>
-          <template v-if="game.type==='default'"><dt>{{t('globalConfig.lifeMode')}}</dt><dd>{{t(game.globalLifeLimit ? 'globalConfig.challenge' : 'globalConfig.entertainment')}}</dd></template>
-        </dl>
-        <article v-for="player in gameplay.players || []" :key="player.playerNumber" class="debug-player"><i :style="{background:player.color || '#888'}"></i><span>{{game.type==='rank' ? t('editorDebug.playerNumber',{number:player.playerNumber}) : player.playerNumber}} · {{player.totalScore ?? player.score}} / {{t('editorDebug.points')}} {{player.memberPoints ?? 0}}</span></article>
+        <div class="debug-game-information">
+          <h2 v-if="!isRank" class="debug-game-mode">1. {{t('editorDebug.playMode')}}:
+            <span>{{t(game.globalLifeLimit ? 'globalConfig.challenge' : 'globalConfig.entertainment')}}</span>
+          </h2>
+          <section>
+            <h2>2. {{t('editorDebug.gameInfo')}}</h2>
+            <dl>
+              <dt>{{t('editorDebug.globalSecondsLimit')}}:</dt><dd>{{globalTimeLimit}}</dd>
+              <dt>{{t('editorDebug.totalScore')}}:</dt><dd>{{totalScore}}</dd>
+            </dl>
+          </section>
+          <section>
+            <h2>3. {{t('editorDebug.stageInfo')}}</h2>
+            <dl>
+              <dt>{{t(!isRank && stageOption.timeLimitMode==='CYCLE_COUNT' ? 'editorDebug.stageTimeLimit' : 'editorDebug.stageSecondsLimit')}}:</dt><dd>{{stageTimeLimit}}</dd>
+              <template v-if="!isRank">
+                <dt>{{t('editorDebug.life')}}:</dt><dd>{{stageLifeLimit}}</dd>
+                <dt>{{t('editorDebug.stageLivesLeft')}}:</dt><dd>{{stageLife}}</dd>
+                <dt>{{t('editorDebug.targetsLeft')}}:</dt><dd>{{remainingTargets}}</dd>
+                <dt>{{t('editorDebug.stageScore')}}:</dt><dd>{{currentStageGameplay.stageScore ?? 0}}<template v-if="stageGoal != null"> / {{stageGoal}}</template></dd>
+              </template>
+            </dl>
+            <div v-for="player in isRank ? rankPlayers : []" :key="player.playerNumber" class="debug-player">
+              <i :style="{background:player.color}" aria-hidden="true"></i><span>{{t('editorDebug.playerNumber',{number:player.playerNumber})}}:</span><strong>{{player.stageScore}}</strong>
+            </div>
+          </section>
+          <p class="debug-countdown"><span aria-hidden="true">◷</span> {{t('editorDebug.countdown')}}: <span data-testid="debug-countdown">{{countdownClock}}</span></p>
+        </div>
         <p v-if="state.terminationReason || completedSession">{{t('editorDebug.finished')}}</p>
       </aside>
-      <div class="debug-workspace-rgb"><DebugLightBoard :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
+      <div class="debug-workspace-rgb"><DebugLightBoard :floor-height-ratio="isRank ? 0.9 : undefined" :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
     </div>
     <div v-if="scanOpen" class="debug-scan-backdrop"><section ref="scanPrompt" tabindex="-1" role="dialog" aria-modal="true" :aria-label="t('editorDebug.scan')"><h2>{{t('editorDebug.scan')}}</h2><p>{{t('editorDebug.scanHint')}}</p><p v-if="error" class="error-line">{{error}}</p><button class="soft-button" :disabled="busy" @click="scanOpen=false;scanBuffer=''">{{t('common.cancel')}}</button></section></div>
     <div v-if="hardwareNotice" class="debug-hardware-backdrop" @click.self="closeHardwareNotice">
@@ -281,7 +322,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
 header{display:flex;align-items:center;gap:16px;flex-shrink:0}
 h1{font-size:24px;margin:0}
 .debug-workspace-columns{flex:1;min-height:0;display:grid;grid-template-columns:clamp(420px,32vw,560px) minmax(0,1fr);gap:22px}
-.debug-workspace-controls{overflow:auto;min-width:0;min-height:0;padding:20px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:12px}
+.debug-workspace-controls{display:flex;flex-direction:column;overflow:auto;min-width:0;min-height:0;padding:20px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:12px}
 .debug-workspace-controls label{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,52%);align-items:center;gap:16px;margin-bottom:14px}
 .debug-workspace-controls label span{min-width:0;overflow-wrap:anywhere}
 .debug-workspace-controls input,.debug-workspace-controls select{width:100%;max-width:none;min-width:0;box-sizing:border-box}
@@ -294,12 +335,19 @@ h1{font-size:24px;margin:0}
 .debug-level-list button{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;padding:8px}
 .debug-level-list button span{overflow-wrap:anywhere;min-width:0}
 .debug-level-list button.selected{border-color:var(--ui-accent);box-shadow:var(--ui-selected-shadow)}
-dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.debug-game-information{display:flex;flex:1;flex-direction:column;gap:18px;margin-top:22px}
+.debug-game-information h2{font-size:17px;font-weight:500;margin:0 0 6px}
+.debug-game-information .debug-game-mode{margin:0}
+.debug-game-mode span{color:var(--ui-accent)}
+.debug-game-information dl{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:7px 12px;margin:0;padding-inline-start:18px}
+.debug-game-information dt{text-align:end;color:var(--ui-text-secondary)}
+.debug-game-information dd{margin:0;overflow-wrap:anywhere}
+.debug-countdown{margin:auto 0 0;padding-top:8px;font-variant-numeric:tabular-nums}
 .debug-workspace-rgb{min-width:0;min-height:0;overflow:hidden;display:flex}
 .debug-workspace-rgb :deep(.debug-led-canvas-host){height:100%;width:100%}
-.debug-player{display:flex;gap:8px;margin:12px 0}
-.debug-player i{width:18px;height:18px;border-radius:50%;flex-shrink:0}
+.debug-player{display:grid;grid-template-columns:18px max-content 1fr;align-items:center;gap:8px;margin-top:12px}
+.debug-player i{width:18px;height:18px;border:1px solid var(--ui-border-strong)}
+.debug-player strong{font-weight:500;margin-inline-start:12px}
 .debug-scan-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--ui-overlay)}
 .debug-scan-backdrop section{padding:32px;max-width:500px;background:var(--ui-base);border-radius:12px;outline:none}
 @media(max-width:1000px){

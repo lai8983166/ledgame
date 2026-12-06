@@ -17,8 +17,7 @@ test("object editor actions use accessible icons instead of button copy", () => 
   }
   assert.doesNotMatch(editorSource, /\{\{ t\("simple\.(rotateLeft|rotateRight|recolor|copyPrevious|copyNext|copyAll|delete)"\) \}\}/);
   assert.match(editorSource, /:aria-label="t\('simple\.(rotateLeft|rotateRight|recolor|copyPrevious|copyNext|copyAll|delete)'\)"/);
-  assert.match(editorSource, /class="[^"]*color-copy-red[^"]*"[\s\S]*copyColorObjectsToAllFrames\(2\)/);
-  assert.match(editorSource, /redCopyTitle/);
+  assert.doesNotMatch(editorSource, /color-copy-red|redCopyTitle|copyColorObjectsToAllFrames\(2\)/);
 });
 
 test("object list is collapsed by default and can be toggled", () => {
