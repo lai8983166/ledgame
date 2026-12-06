@@ -140,7 +140,19 @@ function apply(result){
     });
   }
 }
-async function action(fn){if(busy.value)return;busy.value=true;error.value='';try{return await fn();}catch(e){const key=wristbandErrorMessageKey(e);error.value=e.message?.startsWith('editorDebug.')?t(e.message):key?t(key):e.message;}finally{busy.value=false;}}
+let controlActionVersion=0;
+let inputSession=null;
+function showActionError(e){
+  const key=wristbandErrorMessageKey(e);
+  error.value=e.message?.startsWith('editorDebug.')?t(e.message):key?t(key):e.message;
+}
+async function action(fn){
+  if(busy.value)return;
+  controlActionVersion++;
+  busy.value=true;
+  error.value='';
+  try{return await fn();}catch(e){showActionError(e);}finally{busy.value=false;}
+}
 async function prepare(payload=launchPayload()){
   const current=(await api.gameState())?.data;
   if(!isDebugRuntimeAvailable(current))throw new Error('editorDebug.busy');
@@ -219,8 +231,24 @@ async function exit(){return Boolean(await action(async()=>{await cleanup();emit
 defineExpose({exit});
 async function command(name){await action(async()=>{apply(await api.sendDebugCommand({command:name,sessionId:sessionId.value}));});}
 function hoverCell(x,y){hover.value={x,y};}
-async function clickCell(x,y){if(!active.value||state.value.engineState!=='RUNNING')return;await action(async()=>{apply(await api.sendDebugCommand({command:'tileinput',sessionId:sessionId.value,x,y}));});}
-async function clickCircle(circleIndex){if(!active.value||state.value.engineState!=='RUNNING')return;await action(async()=>{apply(await api.sendDebugCommand({command:'circleinput',sessionId:sessionId.value,circleIndex}));});}
+async function sendBoardInput(command,position){
+  if(busy.value || !active.value || state.value.engineState!=='RUNNING' || inputSession===sessionId.value)return;
+  const session=sessionId.value,version=controlActionVersion;
+  inputSession=session;
+  error.value='';
+  // A late input response must not overwrite pause, restart or a newer session.
+  const isCurrent=()=>alive && sessionId.value===session && controlActionVersion===version && state.value.engineState==='RUNNING';
+  try{
+    const result=await api.sendDebugCommand({command,sessionId:session,...position});
+    if(isCurrent())apply(result);
+  }catch(e){
+    if(isCurrent())showActionError(e);
+  }finally{
+    if(inputSession===session)inputSession=null;
+  }
+}
+function clickCell(x,y){return sendBoardInput('tileinput',{x,y});}
+function clickCircle(circleIndex){return sendBoardInput('circleinput',{circleIndex});}
 function displayFrame(frame){
   if(!alive)return;
   const standby=(state.value.engineState==='IDLE' && isDebugRuntimeAvailable(state.value)) || preparation.value || startingStandby.value;
@@ -303,7 +331,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
         </div>
         <p v-if="state.terminationReason || completedSession">{{t('editorDebug.finished')}}</p>
       </aside>
-      <div class="debug-workspace-rgb"><DebugLightBoard :floor-height-ratio="isRank ? 0.9 : undefined" :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
+      <div class="debug-workspace-rgb"><DebugLightBoard :floor-height-ratio="isRank ? 0.95 : undefined" :pixels="pixels" :layout="game.commonConfig?.pixelLightWiring" :runtime="state.sessionId===sessionId ? state.peripheralLights : undefined" :hover-cell="hover" :disabled="busy || state.engineState!=='RUNNING'" @hover-cell="hoverCell" @clear-hover="hover=null" @cell-click="clickCell" @circle-click="clickCircle" /></div>
     </div>
     <div v-if="scanOpen" class="debug-scan-backdrop"><section ref="scanPrompt" tabindex="-1" role="dialog" aria-modal="true" :aria-label="t('editorDebug.scan')"><h2>{{t('editorDebug.scan')}}</h2><p>{{t('editorDebug.scanHint')}}</p><p v-if="error" class="error-line">{{error}}</p><button class="soft-button" :disabled="busy" @click="scanOpen=false;scanBuffer=''">{{t('common.cancel')}}</button></section></div>
     <div v-if="hardwareNotice" class="debug-hardware-backdrop" @click.self="closeHardwareNotice">
@@ -342,7 +370,7 @@ h1{font-size:24px;margin:0}
 .debug-game-information dl{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:7px 12px;margin:0;padding-inline-start:18px}
 .debug-game-information dt{text-align:end;color:var(--ui-text-secondary)}
 .debug-game-information dd{margin:0;overflow-wrap:anywhere}
-.debug-countdown{margin:auto 0 0;padding-top:8px;font-variant-numeric:tabular-nums}
+.debug-countdown{margin:0;font:inherit;font-variant-numeric:tabular-nums}
 .debug-workspace-rgb{min-width:0;min-height:0;overflow:hidden;display:flex}
 .debug-workspace-rgb :deep(.debug-led-canvas-host){height:100%;width:100%}
 .debug-player{display:grid;grid-template-columns:18px max-content 1fr;align-items:center;gap:8px;margin-top:12px}

@@ -53,7 +53,13 @@ await context.addInitScript(()=>{
       return ret();
     },
     cancelPreparation:async id=>{window.fixture.requests.push(['cancel',id]);state={engineState:'IDLE',queueSummary:{waiting:[]}};return ret();},
-    sendDebugCommand:async request=>{window.fixture.requests.push(['command',clone(request)]);if(request.command==='endgame'){if(window.fixture.failStop)throw Error('停止失败');state={engineState:'STOPPED',sessionId:state.sessionId,terminationReason:'MANUAL_STOP',queueSummary:{waiting:[]}};}
+    sendDebugCommand:async request=>{window.fixture.requests.push(['command',clone(request)]);
+      if(request.command==='tileinput' && window.fixture.deferTileInput){
+        const response=ret();
+        await new Promise(resolve=>window.fixture.resolveTileInput=resolve);
+        return response;
+      }
+      if(request.command==='endgame'){if(window.fixture.failStop)throw Error('停止失败');state={engineState:'STOPPED',sessionId:state.sessionId,terminationReason:'MANUAL_STOP',queueSummary:{waiting:[]}};}
       else if(request.command==='endgameandidle' && request.sessionId===state.sessionId){
         if(window.fixture.failStop)throw Error('停止失败');
         window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}});
@@ -271,6 +277,13 @@ try{
       assert.equal(await value('关卡得分'),'4 / 10');
     }
     await page.locator('.debug-game-information').screenshot({path:path.join(output,'simple-information.png')});
+    const countdownStyle=await page.locator('.debug-countdown').evaluate(node=>{
+      const stage=node.previousElementSibling;
+      const spacing=node.getBoundingClientRect().top-stage.getBoundingClientRect().bottom;
+      return {spacing,sameFont:getComputedStyle(node).fontSize===getComputedStyle(stage.querySelector('dt')).fontSize};
+    });
+    assert.ok(countdownStyle.spacing>=0 && countdownStyle.spacing<=24);
+    assert.equal(countdownStyle.sameFont,true);
     await page.evaluate(async()=>window.fixture.update({...(await window.ledGame.gameState()).data,
       engineState:'STOPPED',terminationReason:'NATURAL_FAILURE'}));
     await page.waitForFunction(async()=>(await window.ledGame.gameState()).data.engineState==='IDLE');
@@ -341,8 +354,26 @@ try{
       const canvas=await page.locator('canvas').boundingBox();
       assert.ok(canvas.x+canvas.width<=width && canvas.y+canvas.height<=768);
     }
-    await page.setViewportSize({width:1366,height:768});await page.waitForTimeout(100);await page.locator('canvas').click({position:{x:20,y:20}});
-    assert.ok((await page.evaluate(()=>window.fixture.requests)).some(r=>r[0]==='command'&&r[1].command==='tileinput'));
+    await page.setViewportSize({width:1366,height:768});await page.waitForTimeout(100);
+    await page.evaluate(()=>{
+      window.fixture.deferTileInput=true;
+      window.fixture.buttonChanges=[];
+      window.fixture.buttonObserver=new MutationObserver(records=>window.fixture.buttonChanges.push(...records.map(record=>record.target.textContent)));
+      window.fixture.buttonObserver.observe(document.querySelector('.debug-workspace-controls'),{subtree:true,attributes:true,attributeFilter:['disabled']});
+    });
+    await page.locator('canvas').click({position:{x:20,y:20}});
+    await page.waitForFunction(()=>typeof window.fixture.resolveTileInput==='function');
+    assert.equal(await button('暂停').isEnabled(),true);
+    assert.equal(await button('结束游戏').isEnabled(),true);
+    assert.equal(await button('重新开始').isEnabled(),true);
+    assert.deepEqual(await page.evaluate(()=>window.fixture.buttonChanges),[]);
+    await button('暂停').click();
+    await page.evaluate(()=>{
+      window.fixture.buttonObserver.disconnect();
+      window.fixture.deferTileInput=false;
+      window.fixture.resolveTileInput();
+    });
+    await button('继续').waitFor();
     await button('重新开始').click();await page.evaluate(()=>window.fixture.failStop=true);await button('退出调试，返回编辑').click();assert.equal(await page.locator('[role=alert]').innerText(),'停止失败');
     await page.evaluate(()=>window.fixture.failStop=false);await button('退出调试，返回编辑').click();assert.equal((await page.evaluate(()=>window.componentEvents)).at(-1)[0],'exit');
     assert.notEqual(await page.getByTestId('debug-countdown').innerText(),'无限');
@@ -435,7 +466,7 @@ try{
     for(const [width,height] of [[1366,768],[1920,1080],[2560,1440]]){await page.setViewportSize({width,height});await page.waitForTimeout(100);
       const canvas=await page.locator('canvas').boundingBox();assert.ok(canvas.y+canvas.height<=height);assert.equal(canvas.width,canvas.height);
       const container=await page.locator('.debug-workspace-rgb').boundingBox();
-      assert.ok(Math.abs(canvas.height-container.height*.9)<1);
+      assert.ok(Math.abs(canvas.height-container.height*.95)<1);
       await page.screenshot({path:path.join(output,`rank-${width}.png`)});}
     await button('退出调试，返回编辑').click();await page.setViewportSize({width:1366,height:768});
   });
