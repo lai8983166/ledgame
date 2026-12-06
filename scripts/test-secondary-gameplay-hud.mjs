@@ -74,5 +74,37 @@ try {
   await page.locator('.result-layer').waitFor();
   await publish({ engineState:'IDLE' });
   await page.getByTestId('secondary-display-idle').waitFor();
-  console.log('Passed both live HUDs, realtime updates, pause, settlement and idle.');
+
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
+  const final = page.getByTestId('secondary-rank-final');
+  async function finalSnapshot() {
+    const gameplay = rank(2).gameplay;
+    gameplay.players[0].rank = 2;
+    gameplay.players[1].rank = 1;
+    return { gameName: 'Rank 测试', expiresAt: await page.evaluate(() => Date.now() + 10_000), gameplay };
+  }
+  const finished = await finalSnapshot();
+  await publish({ engineState: 'STOPPED', rankFinalResult: finished });
+  await final.getByRole('heading', { name: '最终排名' }).waitFor();
+  assert.deepEqual(await final.locator('.rank-player-card header strong').allTextContents(), ['2P', '1P']);
+  await page.clock.runFor(9_000);
+  await publish({ engineState: 'IDLE', rankFinalResult: finished });
+  await page.clock.runFor(999);
+  assert.equal(await final.isVisible(), true);
+  await page.clock.runFor(1);
+  await page.getByTestId('secondary-display-idle').waitFor();
+  await publish({ engineState: 'IDLE', rankFinalResult: finished });
+  assert.equal(await final.isVisible(), false);
+
+  for (const next of [challenge, rank(2)]) {
+    const previous = await finalSnapshot();
+    await publish({ engineState: 'PREPARING', rankFinalResult: previous });
+    await final.waitFor();
+    await publish({ ...next, engineState: 'STARTING' });
+    await final.waitFor({ state: 'hidden' });
+    await publish(next);
+    await page.getByTestId(next.gameType === 'rank' ? 'secondary-rank-hud' : 'challenge-hud').waitFor();
+  }
+  console.log('Passed live HUDs, pause, the 10-second final ranking deadline, and early transitions to the next game.');
 } finally { await browser.close(); await server.close(); }

@@ -40,6 +40,7 @@ const clockNow = ref(Date.now());
 let removeStateListener = null;
 let removeSettingsListener = null;
 let clockTimer = null;
+let rankResultTimer = null;
 let backgroundLoadRevision = 0;
 let idlePromptTimer = null;
 
@@ -51,14 +52,25 @@ watch(backgroundDataUrl, (dataUrl) => {
   element.style.backgroundImage = dataUrl ? `url(${dataUrl})` : "";
 }, { flush: "post" });
 
-const presentation = computed(() => createSecondaryDisplayPresentation(runtimeState.value, {
+const lifecycle = computed(() => runtimeState.value.engineState);
+const finalRanking = computed(() => {
+  const result = runtimeState.value.rankFinalResult;
+  return ["STOPPED", "IDLE", "PREPARING"].includes(lifecycle.value)
+    && result?.expiresAt > clockNow.value && result.gameplay?.players?.length ? result : null;
+});
+const presentation = computed(() => createSecondaryDisplayPresentation(finalRanking.value
+  ? { ...finalRanking.value, engineState: "STOPPED", gameType: "rank" }
+  : runtimeState.value, {
   observedAt: stateObservedAt.value,
   now: clockNow.value,
 }));
 const intro = computed(() => runtimeState.value.secondaryOpeningIntro || runtimeState.value.introVideo);
 const gameplay = computed(() => presentation.value.state.gameplay || {});
-const lifecycle = computed(() => presentation.value.state.engineState);
+const rankPlayers = computed(() => finalRanking.value
+  ? [...presentation.value.rankPlayers].sort((a, b) => a.rank - b.rank || a.playerNumber - b.playerNumber)
+  : presentation.value.rankPlayers);
 const isIdleVisible = computed(() => !errorMessage.value
+  && !finalRanking.value
   && (loading.value || ["UNKNOWN", "STOPPED", "IDLE", "PREPARING"].includes(lifecycle.value)));
 const showIdleImage = computed(() => isIdleVisible.value && idleMediaType.value === "image"
   && idleMediaUrl.value && !idleMediaFailed.value);
@@ -68,7 +80,7 @@ const showOpeningBackground = computed(() => !intro.value && (lifecycle.value ==
   || (lifecycle.value === 'PAUSED' && runtimeState.value.startingStandby === true)));
 const activeHud = computed(() => ['RUNNING', 'PAUSED'].includes(lifecycle.value)
   && (presentation.value.state.gameType === 'default' || presentation.value.isRank));
-const isResultVisible = computed(() => presentation.value.mode !== SECONDARY_DISPLAY_MODES.HUD);
+const isResultVisible = computed(() => !finalRanking.value && presentation.value.mode !== SECONDARY_DISPLAY_MODES.HUD);
 const isGameResult = computed(() => [
   SECONDARY_DISPLAY_MODES.GAME_SUCCESS,
   SECONDARY_DISPLAY_MODES.GAME_FAILURE,
@@ -83,6 +95,13 @@ function applyRuntimeState(state) {
   stateObservedAt.value = observedAt;
   clockNow.value = observedAt;
 }
+
+watch(() => runtimeState.value.rankFinalResult?.expiresAt, (expiresAt) => {
+  window.clearTimeout(rankResultTimer);
+  if (expiresAt > Date.now()) {
+    rankResultTimer = window.setTimeout(() => { clockNow.value = Date.now(); }, expiresAt - Date.now());
+  }
+});
 
 async function loadSecondaryBackground() {
   const revision = ++backgroundLoadRevision;
@@ -187,7 +206,9 @@ watch(showIdleVideo, async (visible) => {
 });
 
 onMounted(async () => {
+  let receivedRuntimeEvent = false;
   removeStateListener = api?.onEngineState?.((state) => {
+    receivedRuntimeEvent = true;
     applyRuntimeState(state);
   });
   removeSettingsListener = settingsApi?.onChanged?.((settings) => {
@@ -207,9 +228,10 @@ onMounted(async () => {
     return;
   }
   try {
-    applyRuntimeState(await api.touchGameState());
+    const state = await api.touchGameState();
+    if (!receivedRuntimeEvent) applyRuntimeState(state);
   } catch (error) {
-    errorMessage.value = error?.message || t("secondaryDisplay.runtimeReadFailed");
+    if (!receivedRuntimeEvent) errorMessage.value = error?.message || t("secondaryDisplay.runtimeReadFailed");
   } finally {
     loading.value = false;
   }
@@ -220,6 +242,7 @@ onUnmounted(() => {
   removeSettingsListener?.();
   backgroundLoadRevision += 1;
   if (clockTimer) window.clearInterval(clockTimer);
+  window.clearTimeout(rankResultTimer);
   stopIdlePromptAnimation();
 });
 
@@ -330,7 +353,7 @@ function displayValue(value) {
         <div class="game-heading">
           <h1>{{ presentation.state.gameName || t("touch.gameFallback") }}</h1>
         </div>
-        <div class="header-status">
+        <div v-if="!finalRanking" class="header-status">
           <div v-if="presentation.gameTime.visible" class="game-time-label">
             <span>{{ t("secondaryDisplay.gameRemaining") }}</span>
             <strong>{{ gameTimeText }}</strong>
@@ -344,15 +367,16 @@ function displayValue(value) {
       </header>
 
       <section class="secondary-runtime-main" :class="{ 'is-obscured': isResultVisible }">
-        <section v-if="presentation.isRank" class="rank-scoreboard">
-          <div class="rank-round-summary">
+        <section v-if="presentation.isRank" class="rank-scoreboard" :data-testid="finalRanking ? 'secondary-rank-final' : undefined">
+          <h2 v-if="finalRanking" class="rank-round-summary rank-final-title">{{ t('rankSecondary.finalRanking') }}</h2>
+          <div v-else class="rank-round-summary">
             <span>{{ t("rankSecondary.round", { value: displayValue(gameplay.roundId) }) }}</span>
             <span>{{ t("rankSecondary.remainingTargets", { value: displayValue(gameplay.remainingTargets) }) }}</span>
             <span>{{ t("rankSecondary.roundRemainingTime", { value: displayValue(presentation.rankRemainingTimeText) }) }}</span>
           </div>
           <div class="rank-player-grid">
             <article
-              v-for="player in presentation.rankPlayers"
+              v-for="player in rankPlayers"
               :key="player.playerNumber"
               class="rank-player-card"
               :style="{ '--player-color': player.color || '#38a4d8' }"
@@ -470,6 +494,7 @@ function displayValue(value) {
 .life-hearts { max-height: 30vh; overflow: hidden; margin: 8px 0 0; color: #ff5578; font-size: clamp(30px, 3.7vw, 62px); line-height: 1.05; overflow-wrap: anywhere; text-shadow: 0 0 18px rgba(255, 77, 116, 0.42); }
 .rank-scoreboard { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2.2vh; }
 .rank-round-summary { display: flex; flex-wrap: wrap; gap: 12px 28px; color: #9ed8f4; font-size: clamp(16px, 1.5vw, 25px); font-weight: 750; }
+.rank-final-title { margin: 0; }
 .rank-player-grid { min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 22px); }
 .rank-player-card { min-width: 0; overflow: hidden; padding: clamp(14px, 1.8vw, 26px); border-top: 7px solid var(--player-color); border-radius: 5px; background: rgba(12, 28, 41, var(--secondary-panel-alpha)); }
 .rank-player-card header, .rank-player-card > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

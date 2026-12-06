@@ -77,6 +77,7 @@ export const rankMessages = {
       remainingTargets: "剩余目标 {value}",
       roundRemainingTime: "本回合剩余 {value}",
       rank: "第 {value} 名",
+      finalRanking: "最终排名",
       tiedRank: "并列第 {value} 名",
       stageScore: "关卡分",
       totalScore: "总分"
@@ -161,6 +162,7 @@ export const rankMessages = {
       roundRemainingTime: "Round time left {value}",
       rank: "Rank {value}",
       tiedRank: "Tied rank {value}",
+      finalRanking: "Final standings",
       stageScore: "Stage",
       totalScore: "Total"
     }
