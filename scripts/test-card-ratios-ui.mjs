@@ -24,7 +24,7 @@ await context.addInitScript(() => {
   window.uiTest = {failOrder:false,failLanguage:false,orderDelay:0,orders:[],created:[],entered:0};
   window.dragEvents = [];
   for (const name of ['dragstart','dragover','drop','dragend']) document.addEventListener(name, event => { window.dragEvents.push([name,event.target.className]); if(window.dragEvents.length>30)window.dragEvents.shift(); },true);
-  let categories = persist('ui.categories', [1,2,3,4,5,6].map((id,index)=>({id,name:id===4?'适合多人合作挑战的长名称游戏分类展示测试':`Category ${id}`,cover:'',displayOrder:index})));
+  let categories = persist('ui.categories', [1,2,3,4,5,6,7,8].map((id,index)=>({id,name:id===4?'适合多人合作挑战的长名称游戏分类展示测试':`Category ${id}`,cover:'',displayOrder:index})));
   let games = persist('ui.games', [1,9,2,8,5,6].map((id,index)=>({id,name:id===9?'simple-demo':`Game ${id}`,type:id===8?'rank':'default',firstCatalog:id===1||id===2?'1':'2',displayOrder:index,childModeVisible:true})));
   let spirits = persist('ui.spirits',[0,1,2,3,99].map(color=>({id:`s${color}`,name:`Color ${color}`,color,width:2,height:2,points:'[[0,0]]',basic:color===0})));
   const idleState = {data:{engineState:'STOPPED',runtimeMode:'SIMULATION',running:false}};
@@ -94,13 +94,21 @@ try {
     const layout = await cards.evaluateAll(nodes => {
       const [first, second, ...rest] = nodes.map(node => node.getBoundingClientRect());
       const nextRow = rest.find(rect => rect.top > first.top);
+      const grid = nodes[0].parentElement;
+      const style = getComputedStyle(grid);
+      const availableWidth = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       return {
+        availableWidth,
+        cardWidth: first.width,
         columns: [first, second, ...rest].filter(rect => rect.top === first.top).length,
         columnGap: second.left - first.right,
         rowGap: nextRow.top - first.bottom,
       };
     });
-    assert.ok(layout.columns <= 4);
+    const columns = Math.max(1, Math.floor((layout.availableWidth + 48) / (360 + 48)));
+    assert.equal(layout.columns, columns);
+    if (width === 2560) assert.ok(layout.columns > 4);
+    assert.ok(Math.abs(layout.cardWidth * columns + 48 * (columns - 1) - layout.availableWidth) < 1);
     assert.ok(Math.abs(layout.columnGap - 48) < 1);
     assert.ok(Math.abs(layout.rowGap - 48) < 1);
     const cover=await page.locator('.game-category-card-cover').first().boundingBox();
@@ -130,6 +138,7 @@ try {
     assert.equal(await page.locator('.game-card-copy').getByText(/娱乐挑战|竞技排行/).count(),0);
     await page.screenshot({path:path.join(output,`games-${width}.png`)});
   });
+  await page.setViewportSize({width:1366,height:768});
   await gameSection('首页');
   await check('分类卡片悬停即可发现拖动柄，拖动跨行后顺序持久化', async () => {
     const source = page.locator('.game-category-card[data-id="5"]');
@@ -140,10 +149,10 @@ try {
     await drag(handle, destination);
     await page.waitForFunction(() => window.uiTest.orders.length === 1);
     await page.locator('.catalog-sorting').waitFor({state:'hidden'});
-    assert.deepEqual(await cardIds('.game-category-card'), [5,1,2,3,4,6]);
+    assert.deepEqual(await cardIds('.game-category-card'), [5,1,2,3,4,6,7,8]);
     await page.reload();
     await page.locator('.game-category-card').first().waitFor();
-    assert.deepEqual(await cardIds('.game-category-card'), [5,1,2,3,4,6]);
+    assert.deepEqual(await cardIds('.game-category-card'), [5,1,2,3,4,6,7,8]);
   });
   assert.deepEqual(errors,[]);
 } catch(error){await page.screenshot({path:path.join(output,'失败.png')});throw error;}

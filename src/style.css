@@ -3993,9 +3993,8 @@ body:has(.debug-shell) {
 }
 
 .game-category-grid {
-  --category-card-gap: 48px;
-  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 342px), calc((100% - 3 * var(--category-card-gap)) / 4)), 1fr));
-  gap: var(--category-card-gap);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 48px;
 }
 .game-category-card { aspect-ratio:auto; align-self:start; }
 .game-category-card-main { height:auto; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto; }
