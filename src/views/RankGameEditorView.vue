@@ -230,7 +230,7 @@ function goBack(){emit('back');}
       <label><span>{{t('rank.levelName')}}</span><input v-model="type1Config.label" data-rank-field="level.label" /></label>
       <label class="rank-level-media"><span>{{t('rank.gameplayIntro')}}</span><div>
         <div class="rank-media-control"><input :value="mediaValue('playIntroVideo') || mediaValue('startGif')" :placeholder="t('globalConfig.notSelected')" readonly /><button class="soft-button compact-button" type="button" @click="chooseMedia('playIntroVideo','visual',t('rank.gameplayIntro'))">{{t('globalConfig.choose')}}</button><button class="soft-button compact-button" type="button" :disabled="!mediaValue('playIntroVideo') && !mediaValue('startGif')" @click="clearGameplayIntro">{{t('globalConfig.clear')}}</button></div>
-        <video v-if="mediaValue('playIntroVideo')" class="rank-intro-preview" :src="buildMediaPreviewUrl(mediaValue('playIntroVideo'))" controls playsinline preload="metadata" />
+        <video v-if="mediaValue('playIntroVideo')" class="rank-intro-preview" :key="mediaValue('playIntroVideo')" :src="buildMediaPreviewUrl(mediaValue('playIntroVideo'))" controls playsinline preload="metadata" />
         <img v-else-if="mediaValue('startGif')" class="rank-intro-preview" :src="buildMediaPreviewUrl(mediaValue('startGif'))" :alt="t('rank.gameplayIntro')" />
       </div></label>
       <label><span>{{t('management.rankReward')}}</span><input v-model.number="type1Config.rewardPoints" data-rank-field="level.rewardPoints" type="number" min="0" max="1000000" /></label>
@@ -238,7 +238,7 @@ function goBack(){emit('back');}
       <label><span>{{t('rank.gameDescription')}}</span><textarea v-model="type1Config.description" rows="3"></textarea></label>
       <label v-for="field in [{key:'gameplayIntro',label:'rank.voiceDescription'},{key:'backgroundVoice',label:'rank.levelBackgroundMusic'}]" :key="field.key" class="rank-level-media"><span>{{t(field.label)}}</span><div>
         <div class="rank-media-control"><input :value="mediaValue(field.key)" :placeholder="t('globalConfig.notSelected')" readonly /><button class="soft-button compact-button" type="button" @click="chooseMedia(field.key,'audio',t(field.label))">{{t('globalConfig.choose')}}</button><button class="soft-button compact-button" type="button" :disabled="!mediaValue(field.key)" @click="type1Config[field.key]=''">{{t('globalConfig.clear')}}</button></div>
-        <audio v-if="mediaValue(field.key)" :key="mediaValue(field.key)" :src="buildMediaPreviewUrl(mediaValue(field.key))" controls preload="none" />
+        <audio v-if="mediaValue(field.key)" :key="mediaValue(field.key)" :src="buildMediaPreviewUrl(mediaValue(field.key))" controls preload="metadata" />
       </div></label>
       <label v-for="kind in ['x','y']" :key="kind"><span>{{t(`rank.${kind}Range`)}}</span><div>
         <input :value="rangeText(kind)" :data-rank-field="`level.bounds.${kind}`" :placeholder="t('rank.optionalBounds')" :aria-invalid="Boolean(rangeError(type1Config,kind))" @input="setRange(kind,$event.target.value)" />
@@ -262,7 +262,7 @@ function goBack(){emit('back');}
         <label><span>{{t('rank.warningDuration')}}</span><input v-model.number="type1Config.bombWarningDurationSeconds" type="number" min="1" /></label>
         <label v-for="field in [{key:'bombWarningAudio',label:'rank.warningAudio'},{key:'bombExplosionAudio',label:'rank.explosionAudio'}]" :key="field.key" class="rank-level-media" :data-rank-field="`level.${field.key}`"><span>{{t(field.label)}}</span><div>
           <div class="rank-media-control"><input :value="mediaValue(field.key)" :placeholder="t('globalConfig.notSelected')" readonly /><button class="soft-button compact-button" type="button" @click="chooseMedia(field.key,'audio',t(field.label))">{{t('globalConfig.choose')}}</button><button class="soft-button compact-button" type="button" :disabled="!mediaValue(field.key)" @click="type1Config[field.key]=''">{{t('globalConfig.clear')}}</button></div>
-          <audio v-if="mediaValue(field.key)" :key="mediaValue(field.key)" :src="buildMediaPreviewUrl(mediaValue(field.key))" controls preload="none" />
+          <audio v-if="mediaValue(field.key)" :key="mediaValue(field.key)" :src="buildMediaPreviewUrl(mediaValue(field.key))" controls preload="metadata" />
         </div></label>
         <label class="rank-explosion-volume">
           <span>{{t('rank.explosionVolume')}}</span>

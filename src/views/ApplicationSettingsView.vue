@@ -322,6 +322,11 @@ async function testMemberPlatform() {
           </select>
         </label>
 
+        <label v-if="draft.entryMethod === 'coin'" class="application-settings-field">
+          <span>{{ t('applicationSettings.coinCount') }} <b class="required-mark">*</b></span>
+          <input v-model.number="draft.coinCount" type="number" min="1" max="999" step="1" required :aria-invalid="Boolean(fieldError('coinCount'))" /><small v-if="fieldError('coinCount')" class="application-settings-error">{{ fieldError('coinCount') }}</small>
+        </label>
+
         <label class="application-settings-field">
           <span>{{ t('applicationSettings.preparationTimeoutSeconds') }} <b class="required-mark">*</b></span>
           <input v-model.number="draft.touchPreparationTimeoutSeconds" type="number" min="1" max="3600" step="1" required :aria-invalid="Boolean(fieldError('touchPreparationTimeoutSeconds'))" />
@@ -342,10 +347,6 @@ async function testMemberPlatform() {
           <small v-if="fieldError('touchReadyCountdownSeconds')" class="application-settings-error">{{ fieldError('touchReadyCountdownSeconds') }}</small>
         </label>
 
-        <label v-if="draft.entryMethod === 'coin'" class="application-settings-field">
-          <span>{{ t('applicationSettings.coinCount') }} <b class="required-mark">*</b></span>
-          <input v-model.number="draft.coinCount" type="number" min="1" max="999" step="1" required :aria-invalid="Boolean(fieldError('coinCount'))" /><small v-if="fieldError('coinCount')" class="application-settings-error">{{ fieldError('coinCount') }}</small>
-        </label>
         <label class="application-settings-field">
           <span>{{ t("applicationSettings.idlePromptText") }} <b class="required-mark">*</b></span>
           <input

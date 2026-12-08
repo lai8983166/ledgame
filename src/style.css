@@ -546,10 +546,6 @@ button:disabled {
   min-width: 120px;
 }
 
-.media-refresh-button {
-  min-width: 96px;
-}
-
 .media-library-layout {
   display: grid;
   grid-template-columns: minmax(220px, 500px) minmax(0, 990px);
@@ -588,7 +584,12 @@ button:disabled {
   border-bottom: 1px solid var(--ui-border);
 }
 
-.media-panel-header strong {
+.media-tree-root {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
   color: var(--ui-text);
   font-size: 16px;
 }

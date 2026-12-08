@@ -135,6 +135,15 @@ async function selectNode(node) {
   await previewLoader.load(node.relativePath, node);
 }
 
+function selectRoot() {
+  stopAudioPreview();
+  previewLoader.invalidate();
+  preview.value = null;
+  selectedPath.value = "";
+  targetFolder.value = "";
+  noticeMessage.value = "";
+}
+
 async function loadMedia() {
   stopAudioPreview();
   previewLoader.invalidate();
@@ -305,20 +314,13 @@ onBeforeUnmount(() => {
         <button class="soft-button media-open-folder-button" type="button" :disabled="isOpeningFolder" @click="openMediaFolder">
           {{ isOpeningFolder ? t("media.openingFolder") : t("media.openFolder") }}
         </button>
-        <button class="soft-button media-refresh-button" type="button" :disabled="isLoading || isWriting" @click="loadMedia">
-          {{ isLoading ? t("common.refreshing") : t("common.refresh") }}
-        </button>
       </div>
     </div>
 
-    <div class="media-upload-target">
-      <span>{{ t('mediaImport.target', { folder:targetFolder || t('mediaImport.root') }) }}</span>
-      <button v-if="targetFolder" class="soft-button" type="button" :disabled="isWriting" @click="targetFolder = ''">{{ t('mediaImport.root') }}</button>
-    </div>
     <div class="media-library-layout">
       <aside class="media-tree-panel" :aria-label="t('media.treeLabel')">
         <div class="media-panel-header">
-          <strong>media</strong>
+          <button class="media-tree-root" type="button" :disabled="isWriting || isLoading" :aria-label="t('mediaImport.root')" @click="selectRoot">media</button>
           <span>{{ t("common.itemCount", { count: visibleRows.length }) }}</span>
         </div>
 
@@ -424,7 +426,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.media-upload-target { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; color:var(--ui-muted); overflow-wrap:anywhere; }
 .media-folder-backdrop { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:var(--ui-overlay); }
 .media-folder-dialog { width:min(440px,100%); padding:24px; border:1px solid var(--ui-border); border-radius:var(--ui-radius-dialog); background:var(--ui-elevated); box-shadow:var(--ui-shadow); }
 .media-folder-dialog h2 { margin:0 0 12px; }

@@ -6,8 +6,8 @@ const nodeFs = require('node:fs')
 const fs = require('node:fs/promises')
 const { gameId: normalizeGameRecordId, exportGameRecord, importGameRecord } = require('./game-transfer.cjs')
 const { createLibraryFolder, importMediaFiles, resolveLibraryFolder } = require('./media-library-import.cjs')
-const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, clipboard, dialog, ipcMain: nativeIpcMain, Menu, nativeImage, protocol, shell, net: electronNet, screen } = require('electron')
+const { streamMediaFile } = require('./media-file-response.cjs')
+const { app, BrowserWindow, clipboard, dialog, ipcMain: nativeIpcMain, Menu, nativeImage, protocol, shell, screen } = require('electron')
 const { resolveLaunchOptions, createBackendEnvironment, backendArguments, packagedActivationEnvironment, verifyBackendIntegrity } = require('./backend-protection.cjs')
 const { configureDataDirectory } = require('./portable-data.cjs')
 const { executableStartsGame } = require('./game-launch.cjs')
@@ -1898,7 +1898,7 @@ function registerMediaProtocol() {
     if (!stat.isFile() || !isPreviewableMediaKind(getMediaKind(resolvedPath))) {
       return new Response('Media file is not previewable', { status: 404 })
     }
-    return electronNet.fetch(pathToFileURL(resolvedPath).toString())
+    return streamMediaFile(resolvedPath, stat.size, request)
   })
 }
 
@@ -2546,7 +2546,7 @@ if (layoutDiagnosticsEnabled) {
 }
 
 function registerIdleMediaProtocol() {
-  protocol.handle(idleMediaProtocol, async () => {
+  protocol.handle(idleMediaProtocol, async (request) => {
     try { await requireGameActivation() } catch { return new Response('Software activation required', { status: 403 }) }
     const settings = await applicationResources.effective()
     const configuredPath = settings.secondaryIdleMediaPath
@@ -2559,7 +2559,7 @@ function registerIdleMediaProtocol() {
       if (!stat.isFile() || (!imageExtensions.has(extension) && !videoExtensions.has(extension))) {
         return new Response('Secondary idle media is not a supported file', { status: 404 })
       }
-      return electronNet.fetch(pathToFileURL(configuredPath).toString())
+      return await streamMediaFile(configuredPath, stat.size, request)
     } catch (_error) {
       return new Response('Secondary idle media is unavailable', { status: 404 })
     }

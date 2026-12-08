@@ -9,7 +9,7 @@ export const elc408Messages = {
       dataUpdate: "数据更新",
     },
     elc408: {
-      title: "ELC-408 调试助手",
+      title: "调试助手",
       subtitle: "ELC-408 Debug Assistant",
       tabs: {
         configuration: "配置",
@@ -141,7 +141,7 @@ export const elc408Messages = {
       dataUpdate: "Data Update",
     },
     elc408: {
-      title: "ELC-408 Debug Assistant",
+      title: "Debug Assistant",
       subtitle: "ELC-408 Debug Assistant",
       tabs: {
         configuration: "Configuration",
@@ -273,7 +273,7 @@ export const elc408Messages = {
       dataUpdate: "Обновление данных",
     },
     elc408: {
-      title: "ELC-408 Помощник отладки",
+      title: "Помощник отладки",
       subtitle: "ELC-408 Debug Assistant",
       tabs: {
         configuration: "Конфигурация",
@@ -405,7 +405,7 @@ export const elc408Messages = {
       dataUpdate: "데이터 업데이트",
     },
     elc408: {
-      title: "ELC-408 디버그 도우미",
+      title: "디버그 도우미",
       subtitle: "ELC-408 Debug Assistant",
       tabs: {
         configuration: "구성",
@@ -537,7 +537,7 @@ export const elc408Messages = {
       dataUpdate: "データ更新",
     },
     elc408: {
-      title: "ELC-408 デバッグアシスタント",
+      title: "デバッグアシスタント",
       subtitle: "ELC-408 Debug Assistant",
       tabs: {
         configuration: "構成",
