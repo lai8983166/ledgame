@@ -131,7 +131,12 @@ try{
       await button('退出调试，返回编辑').click();
     }
     await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
-    const rank=await page.evaluate(()=>window.fixture.rank);await mount('EditorDebugWorkspace',{game:{...rank,minPlayers:2,maxPlayers:3}});
+    const rank=await page.evaluate(()=>window.fixture.rank);
+    for(const [minPlayers,maxPlayers,expected] of [[1,4,'2'],[1,1,'1'],[3,5,'3']]){
+      await mount('EditorDebugWorkspace',{game:{...rank,minPlayers,maxPlayers}});
+      assert.equal(await page.getByTestId('debug-player-count').inputValue(),expected);
+    }
+    await mount('EditorDebugWorkspace',{game:{...rank,minPlayers:2,maxPlayers:3}});
     assert.equal(await page.getByText('游戏模式',{exact:true}).count(),0);
     assert.deepEqual(await page.getByTestId('debug-player-count').locator('option').allTextContents(),['2','3']);
     assert.equal(await page.getByTestId('debug-player-count').inputValue(),'2');
@@ -297,7 +302,11 @@ try{
     await page.waitForFunction(()=>window.getComponentSetup().pixels.length===36&&window.getComponentSetup().pixels[0][0].r===40);
     await page.evaluate(()=>window.fixture.frame({width:16,height:36,rgb:Array(16*36*3).fill(80)}));
     assert.equal(await page.evaluate(()=>window.getComponentSetup().pixels[0][0].r),80);
-    await page.locator('.editor-debug-workspace').evaluate(node=>{node.__vueParentComponent.setupState.options.launchMethod='wristband';});await button('开始游戏').click();
+    await page.locator('.editor-debug-workspace').evaluate(node=>{
+      const { options } = node.__vueParentComponent.setupState;
+      options.userCount = 1;
+      options.launchMethod = 'wristband';
+    });await button('开始游戏').click();
     await page.evaluate(()=>window.fixture.frame({width:24,height:24,rgb:Array(16*36*3).fill(100)}));
     assert.equal(await page.evaluate(()=>window.getComponentSetup().pixels[0][0].r),100);
     await page.keyboard.type('12345');await page.keyboard.press('Enter');await page.locator('.debug-scan-backdrop').waitFor({state:'hidden'});await button('开始游戏').click();

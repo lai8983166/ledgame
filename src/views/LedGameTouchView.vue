@@ -97,6 +97,8 @@ const catalogRefreshError = ref(false);
 const gameInitializationWarning = ref("");
 const busyAction = ref("");
 const errorMessage = ref("");
+const countdownHandoffSession = ref(null);
+const waitingForDevice = ref(false);
 const hardwareNoticeOpen = ref(false);
 const hardwareNoticeDialog = ref(null);
 let hardwareNoticeTimer = null;
@@ -201,6 +203,12 @@ const rankRemainingTimeLabel = computed(() => {
   return t("secondaryDisplay.unlimited");
 });
 const isGamePresentation = computed(() => presentationMode.value === "game");
+const showGameWaiting = computed(() => isGamePresentation.value && (
+  ["STARTING", "RUNNING"].includes(view.value)
+  || (countdownHandoffSession.value !== null && ["PREPARING", "IDLE"].includes(view.value))
+));
+const canRetryWaitingGame = computed(() => waitingForDevice.value && countdownHandoffSession.value !== null
+  && countdownHandoffSession.value === preparation.value?.sessionId);
 const preparationStepTimeoutVisible = computed(() =>
   isTouchPreparationStepTimeoutActive({
     presentationMode: presentationMode.value,
@@ -416,6 +424,11 @@ watch(showIdleVideo, async (visible) => {
 watch(
   [view, isGamePresentation, () => preparation.value?.sessionId || null],
   ([nextView, gameMode, sessionId]) => {
+    if (!gameMode || !["PREPARING", "IDLE"].includes(nextView)
+        || (sessionId && sessionId !== countdownHandoffSession.value)) {
+      countdownHandoffSession.value = null;
+      waitingForDevice.value = false;
+    }
     if (nextView === "PREPARING" && gameMode && sessionId) {
       if (gameWizardSessionId !== sessionId) {
         resetGamePreparationWizard(sessionId);
@@ -1239,13 +1252,8 @@ async function finishGameCountdown(sessionId) {
   ) {
     return;
   }
+  countdownHandoffSession.value = sessionId;
   await confirmPreparation();
-  if (
-    view.value === "PREPARING" &&
-    preparation.value?.sessionId === sessionId
-  ) {
-    gamePreparationStep.value = "level";
-  }
 }
 
 function levelTimeText(level) {
@@ -1297,6 +1305,7 @@ async function confirmPreparation() {
   if (!sessionId || !selectedGameId.value || busyAction.value) return;
   busyAction.value = "confirm";
   errorMessage.value = "";
+  waitingForDevice.value = false;
   try {
     await confirmTouchPreparationTransaction({
       api,
@@ -1304,11 +1313,16 @@ async function confirmPreparation() {
       patch: preparationPatch(),
       applyState: applyRuntimeState,
       recover: async (error) => {
-        const actionError = localizedOperationError(error);
+        const missingDevice = /ELC408_NO_CONTROLLERS|SEARCH_NO_CONTROLLERS/.test(String(error?.message || error));
+        const actionError = missingDevice ? t("touch.deviceNotConnected") : localizedOperationError(error);
         await refreshState();
         errorMessage.value = actionError;
-        if (isGamePresentation.value && /ELC408_NO_CONTROLLERS|SEARCH_NO_CONTROLLERS/.test(String(error?.message || error))) {
+        if (isGamePresentation.value && missingDevice) {
+          waitingForDevice.value = true;
           await showHardwareNotice();
+        } else if (countdownHandoffSession.value === sessionId) {
+          countdownHandoffSession.value = null;
+          gamePreparationStep.value = "level";
         }
       },
     });
@@ -1423,6 +1437,10 @@ async function confirmReturnToIdle() {
       preparationSessionId: preparation.value?.sessionId,
       applyState: applyRuntimeState,
     });
+    countdownHandoffSession.value = null;
+    waitingForDevice.value = false;
+    errorMessage.value = "";
+    closeHardwareNotice();
     returnIdleDialogOpen.value = false;
   } catch (error) {
     returnIdleError.value = extractErrorMessage(
@@ -1478,7 +1496,7 @@ async function confirmReturnToIdle() {
     ></video>
 
     <section
-      v-if="loadingState"
+      v-if="loadingState && !showGameWaiting"
       class="touch-center touch-status-panel"
       aria-live="polite"
     >
@@ -1487,7 +1505,7 @@ async function confirmReturnToIdle() {
     </section>
 
     <div
-      v-else-if="view === 'IDLE'"
+      v-else-if="view === 'IDLE' && !showGameWaiting"
       class="touch-idle-action"
       data-testid="game-touch-idle"
       :aria-disabled="Boolean(busyAction)"
@@ -1512,7 +1530,7 @@ async function confirmReturnToIdle() {
     </div>
 
     <section
-      v-else-if="view === 'PREPARING' && isGamePresentation"
+      v-else-if="view === 'PREPARING' && isGamePresentation && !showGameWaiting"
       class="touch-game-wizard touch-game-background"
       :style="gameBackgroundStyle"
     >
@@ -1812,7 +1830,7 @@ async function confirmReturnToIdle() {
       </div>
     </section>
 
-    <section v-else-if="view === 'PREPARING'" class="touch-preparing">
+    <section v-else-if="view === 'PREPARING' && !showGameWaiting" class="touch-preparing">
       <header class="touch-preparing-header">
         <div>
           <span class="touch-kicker">PREPARING</span>
@@ -1997,13 +2015,19 @@ async function confirmReturnToIdle() {
     </section>
 
     <section
-      v-else-if="view === 'STARTING' && isGamePresentation"
+      v-else-if="showGameWaiting"
       class="touch-game-starting touch-game-background"
+      data-testid="touch-game-waiting"
       :style="gameBackgroundStyle"
     >
-      <img :src="startingGear" alt="" aria-hidden="true" />
-      <h1>{{ t("touch.gameStartingWait") }}</h1>
-      <p>{{ t("touch.gameStartingWaitHint") }}</p>
+      <div class="touch-game-wait-card">
+        <img :src="startingGear" alt="" aria-hidden="true" />
+        <h1>{{ t("touch.gameInProgressWait") }}</h1>
+        <button v-if="canRetryWaitingGame" class="touch-secondary-button" type="button"
+          data-testid="touch-retry-waiting-game" :disabled="Boolean(busyAction)" @click="confirmPreparation">
+          {{ t("rank.retry") }}
+        </button>
+      </div>
       <div v-if="showPlayerAccess" class="touch-player-access touch-player-access--center" data-testid="game-player-access" :data-wristband-uid="playerAccess.access.uid" :data-status="playerAccess.access.status" aria-live="polite">
         <span><small>{{ t("touch.member") }}</small><strong>{{ playerAccess.member.name || playerAccess.member.phone }}</strong></span>
         <span><small>{{ t("touch.wristbandId") }}</small><strong>{{ playerAccess.access.uid }}</strong></span>
@@ -2333,8 +2357,8 @@ async function confirmReturnToIdle() {
       </section>
     </div>
     <div v-if="hardwareNoticeOpen" class="touch-hardware-backdrop" @click.self="closeHardwareNotice">
-      <section ref="hardwareNoticeDialog" class="touch-hardware-dialog" role="dialog" aria-modal="true" :aria-label="t('editorDebug.deviceNotConnected')" data-testid="touch-hardware-notice" @keydown.esc.stop="closeHardwareNotice">
-        <p>{{ t('editorDebug.deviceNotConnected') }}</p>
+      <section ref="hardwareNoticeDialog" class="touch-hardware-dialog" role="dialog" aria-modal="true" :aria-label="t('touch.deviceNotConnected')" data-testid="touch-hardware-notice" @keydown.esc.stop="closeHardwareNotice">
+        <p>{{ t('touch.deviceNotConnected') }}</p>
         <button type="button" data-testid="touch-hardware-close" :aria-label="t('common.close')" @click="closeHardwareNotice">×</button>
       </section>
     </div>
@@ -3394,9 +3418,19 @@ async function confirmReturnToIdle() {
   z-index: 1;
 }
 
-.touch-game-starting img {
-  width: min(82vw, 1160px);
-  max-height: 56vh;
+.touch-game-wait-card {
+  display: grid;
+  justify-items: center;
+  gap: 2vh;
+  width: min(78vw, 164vh);
+  padding: 4vh 2vw;
+  border: 1px solid rgba(174, 236, 255, 0.72);
+  background: linear-gradient(110deg, rgba(6, 80, 108, 0.76), rgba(5, 38, 81, 0.81));
+}
+
+.touch-game-wait-card img {
+  width: 100%;
+  max-height: 44vh;
   object-fit: contain;
 }
 
@@ -3406,12 +3440,6 @@ async function confirmReturnToIdle() {
   font-size: clamp(34px, 4.2vw, 72px);
   font-weight: 1000;
   text-shadow: 0 0 16px rgba(255, 221, 76, 0.72);
-}
-
-.touch-game-starting p {
-  margin: 12px 24px 0;
-  color: #c9f5ff;
-  font-size: clamp(18px, 1.7vw, 29px);
 }
 
 .touch-preparing {

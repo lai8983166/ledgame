@@ -65,7 +65,9 @@ test('image clear inventory leaves audio and other clear actions available', asy
   assert.match(simple,/<button\s+v-if="field.accept === 'audio' \|\| field.accept === 'video'"[\s\S]*?@click="clearMedia\(field\)"/);
   const rank=await readFile(new URL('../src/views/RankGameEditorView.vue',import.meta.url),'utf8');
   const images=rank.slice(rank.indexOf('<label class="rank-level-media">'),rank.indexOf("t('management.rankReward')"));
-  assert.doesNotMatch(images,/globalConfig\.clear/);assert.match(rank,/@click="type1Config\[field.key\]=''"/);
+  assert.match(images,/@click="clearGameplayIntro"/);
+  assert.equal((images.match(/globalConfig\.clear/g) ?? []).length, 1);
+  assert.match(rank,/@click="type1Config\[field.key\]=''"/);
   assert.match(await readFile(new URL('../src/components/elc408/Elc408DebugToolsPanel.vue',import.meta.url),'utf8'),/@click="clearLogs"/);
   assert.match(await readFile(new URL('../src/views/LedGameTouchView.vue',import.meta.url),'utf8'),/touch\.clear/);
 });

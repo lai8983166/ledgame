@@ -295,6 +295,13 @@ try {
     await mount('RankGameEditorView');assert.equal(await page.locator('.sequence-pill').count(),2);await page.locator('.sequence-pill').nth(1).click();assert.equal(await page.locator('[data-rank-field="level.label"]').inputValue(),'第二关');
     assert.equal(await page.locator('[data-rank-field="level.type"]').inputValue(),'2');
     assert.equal(await media.nth(0).locator('video').getAttribute('src'),'led-media://preview/intro.mp4');
+    await media.nth(0).getByRole('button',{name:'清除',exact:true}).click();
+    assert.equal(await media.nth(0).locator('input').inputValue(),'');
+    assert.equal(await media.nth(0).locator('video, img').count(),0);
+    assert.equal(await media.nth(0).getByRole('button',{name:'清除',exact:true}).isDisabled(),true);
+    await button('保存').click();
+    await page.waitForFunction(()=>window.fixture.doc.levels[1].playIntroVideo==='' && window.fixture.doc.levels[1].startGif==='');
+    assert.equal(await page.evaluate(()=>window.fixture.doc.levels[1].gameplayIntro),'voice.mp3');
     await media.nth(0).getByRole('button',{name:'选择',exact:true}).click();
     await page.locator('.media-picker-row[data-path="intro.gif"]').dblclick();
     await page.locator('[data-rank-field="level.type"]').selectOption('3');await button('保存').click();await page.locator('.editor-save-toast').waitFor();

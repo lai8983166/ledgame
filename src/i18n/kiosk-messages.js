@@ -109,6 +109,8 @@ export const kioskMessages = {
     },
     touch: {
       gameModeRunning: "游戏运行中",
+      gameInProgressWait: "游戏进行中，请等待...",
+      deviceNotConnected: "未连接到设备",
       gameModeRunningHint: "请关注灯光场地并继续游戏",
       gameModeEnded: "本局游戏已结束",
       openExitKeypad: "打开操作员退出键盘",
@@ -291,6 +293,8 @@ export const kioskMessages = {
     },
     touch: {
       gameModeRunning: "Game in Progress",
+      gameInProgressWait: "Game in progress, please wait...",
+      deviceNotConnected: "No device connected",
       gameModeRunningHint: "Keep playing on the illuminated floor",
       gameModeEnded: "This game has ended",
       openExitKeypad: "Open operator exit keypad",
@@ -438,6 +442,8 @@ export const kioskMessages = {
     },
     touch: {
       gameModeRunning: "Игра идет",
+      gameInProgressWait: "Игра идёт, подождите...",
+      deviceNotConnected: "Устройство не подключено",
       gameModeRunningHint: "Продолжайте играть на световом поле",
       gameModeEnded: "Игра завершена",
       openExitKeypad: "Открыть клавиатуру выхода",
@@ -581,6 +587,8 @@ export const kioskMessages = {
     },
     touch: {
       gameModeRunning: "게임 진행 중",
+      gameInProgressWait: "게임 진행 중입니다. 잠시 기다려 주세요...",
+      deviceNotConnected: "연결된 장치가 없습니다",
       gameModeRunningHint: "조명 바닥에서 게임을 계속하세요",
       gameModeEnded: "게임이 종료되었습니다",
       openExitKeypad: "관리자 종료 키패드 열기",
@@ -724,6 +732,8 @@ export const kioskMessages = {
     },
     touch: {
       gameModeRunning: "ゲーム進行中",
+      gameInProgressWait: "ゲーム進行中です。お待ちください...",
+      deviceNotConnected: "デバイスが接続されていません",
       gameModeRunningHint: "ライトフロアでゲームを続けてください",
       gameModeEnded: "ゲームが終了しました",
       openExitKeypad: "管理者終了キーパッドを開く",

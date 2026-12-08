@@ -46,7 +46,7 @@ await context.addInitScript(()=>{
     getRankGameEditor:async id=>({data:{id,type:'rank',name:'Rank',description:'Rank instructions',palette:['#128944','#FFAA11','#6932AA','#22AAAA','#AA2288','#3344BB'],levels:[1,2,3].map(type=>({type,label:'Bomb '+(type*2+1),durationSeconds:90}))}}),
     cancelPreparation:async id=>{window.fixture.canceled.push(id);state={engineState:'IDLE'};return publish();},
     startSystemIdle:async()=>{state={engineState:'IDLE'};return publish();},createPreparation:async()=>window.fixture.reset(),
-    confirmPreparation:async id=>{if(window.fixture.failConfirm)throw Error(window.fixture.failConfirm);window.fixture.confirmed.push({id,options:structuredClone(state.preparation.options)});state={engineState:'RUNNING',runtimeMode:'PRODUCTION'};return publish();},
+    confirmPreparation:async id=>{if(window.fixture.confirmDelay)await new Promise(resolve=>setTimeout(resolve,window.fixture.confirmDelay));if(window.fixture.failConfirm)throw Error(window.fixture.failConfirm);window.fixture.confirmed.push({id,options:structuredClone(state.preparation.options)});state={engineState:'RUNNING',runtimeMode:'PRODUCTION'};return publish();},
   };
 });
 const page=await context.newPage(),errors=[],passed=[];
@@ -323,17 +323,23 @@ try{
     await page.getByTestId('rank-colors-next').click();await step('level');assert.equal(await row.isVisible(),false);
     await page.locator('.touch-level-step .touch-wizard-back').click();await step('colors');
     assert.equal(await color(1,'#6932AA').getAttribute('aria-pressed'),'true');await page.getByTestId('rank-colors-next').click();await step('level');
-    await page.getByTestId('game-level-2').click();await page.evaluate(()=>window.fixture.failConfirm='503: ELC408_NO_CONTROLLERS: SEARCH_NO_CONTROLLERS: no controller discovered');
-    await page.getByTestId('game-start').click();await page.getByTestId('touch-hardware-notice').waitFor({timeout:10000});await step('level');
-    assert.match(await page.getByTestId('touch-hardware-notice').innerText(),/未连接设备/);await shot('手环无设备弹窗');
+    await page.getByTestId('game-level-2').click();await page.evaluate(()=>Object.assign(window.fixture,{confirmDelay:300,failConfirm:'503: ELC408_NO_CONTROLLERS: SEARCH_NO_CONTROLLERS: no controller discovered'}));
+    const waiting=page.getByTestId('touch-game-waiting');
+    await page.getByTestId('game-start').click();await waiting.getByRole('heading',{name:'游戏进行中，请等待...'}).waitFor({timeout:10000});
+    await page.getByTestId('touch-hardware-notice').getByText('未连接到设备',{exact:true}).waitFor();
+    assert.equal(await page.getByTestId('game-error').locator('span').innerText(),'未连接到设备');
+    await shot('手环无设备等待');
     await page.getByTestId('touch-hardware-close').click();await page.getByTestId('touch-hardware-notice').waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>window.fixture.state().engineState),'PREPARING');
-    await page.getByTestId('game-start').click();await page.getByTestId('touch-hardware-notice').waitFor({timeout:10000});
+    assert.equal(await waiting.isVisible(),true);
+    await page.getByTestId('touch-retry-waiting-game').click();await page.getByTestId('touch-hardware-notice').waitFor({timeout:10000});
     await page.getByTestId('touch-hardware-notice').waitFor({state:'detached',timeout:4000});
-    await page.evaluate(()=>window.fixture.failConfirm='503: ELC408_RUNTIME_DISABLED: disabled');await page.getByTestId('game-start').click();
+    assert.equal(await waiting.isVisible(),true);
+    await page.evaluate(()=>Object.assign(window.fixture,{confirmDelay:0,failConfirm:'503: ELC408_RUNTIME_DISABLED: disabled'}));await page.getByTestId('touch-retry-waiting-game').click();
     await page.getByTestId('game-error').filter({hasText:'ELC408_RUNTIME_DISABLED'}).waitFor({timeout:10000});await step('level');
     assert.equal(await page.getByTestId('touch-hardware-notice').count(),0);
     await page.evaluate(()=>window.fixture.failConfirm=null);await page.getByTestId('game-start').click();await page.locator('.touch-shell[data-state="RUNNING"]').waitFor({timeout:10000});
+    assert.equal(await waiting.isVisible(),true);
     assert.equal(await page.evaluate(()=>window.fixture.confirmed.at(-1).options.startLevelIndex),2);
     assert.deepEqual(await page.evaluate(()=>window.fixture.confirmed.at(-1).options.playerColors),['#6932AA','#128944']);
   });

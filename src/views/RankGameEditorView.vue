@@ -131,6 +131,11 @@ function rangeError(level, kind){
   return '';
 }
 function mediaValue(field){return type1Config.value?.[field]||'';}
+function clearGameplayIntro(){
+  if(!type1Config.value)return;
+  type1Config.value.playIntroVideo='';
+  type1Config.value.startGif='';
+}
 function chooseMedia(field,accept,label){mediaPicker.value={level:type1Config.value,field,accept,label};}
 function pickerValue(picker) {
   return picker.accept === 'visual'
@@ -224,7 +229,7 @@ function goBack(){emit('back');}
     <main v-else-if="type1Config" v-show="editorPage==='levels'" class="rank-config-editor" data-rank-field="levels">
       <label><span>{{t('rank.levelName')}}</span><input v-model="type1Config.label" data-rank-field="level.label" /></label>
       <label class="rank-level-media"><span>{{t('rank.gameplayIntro')}}</span><div>
-        <div class="rank-media-control"><input :value="mediaValue('playIntroVideo') || mediaValue('startGif')" :placeholder="t('globalConfig.notSelected')" readonly /><button class="soft-button compact-button" type="button" @click="chooseMedia('playIntroVideo','visual',t('rank.gameplayIntro'))">{{t('globalConfig.choose')}}</button></div>
+        <div class="rank-media-control"><input :value="mediaValue('playIntroVideo') || mediaValue('startGif')" :placeholder="t('globalConfig.notSelected')" readonly /><button class="soft-button compact-button" type="button" @click="chooseMedia('playIntroVideo','visual',t('rank.gameplayIntro'))">{{t('globalConfig.choose')}}</button><button class="soft-button compact-button" type="button" :disabled="!mediaValue('playIntroVideo') && !mediaValue('startGif')" @click="clearGameplayIntro">{{t('globalConfig.clear')}}</button></div>
         <video v-if="mediaValue('playIntroVideo')" class="rank-intro-preview" :src="buildMediaPreviewUrl(mediaValue('playIntroVideo'))" controls playsinline preload="metadata" />
         <img v-else-if="mediaValue('startGif')" class="rank-intro-preview" :src="buildMediaPreviewUrl(mediaValue('startGif'))" :alt="t('rank.gameplayIntro')" />
       </div></label>

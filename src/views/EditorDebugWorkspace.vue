@@ -36,7 +36,7 @@ async function showHardwareNotice(){
 const hardwareWarning=computed(()=>sessionId.value && state.value.sessionId===sessionId.value
   ? hardwareMessage(state.value.hardwareWarning || '') : entryHardwareWarning.value);
 const playerCounts=computed(()=>debugPlayerCounts(props.game));
-const options=reactive({userCount:playerCounts.value[0] || 1,startLevel:Math.min(props.startLevelIndex+1,props.game.levels?.length || 1),launchMethod:'debug',stageFailurePolicy:'RETRY'});
+const options=reactive({userCount:props.game.type==='rank' && playerCounts.value.includes(2) ? 2 : playerCounts.value[0] || 1,startLevel:Math.min(props.startLevelIndex+1,props.game.levels?.length || 1),launchMethod:'debug',stageFailurePolicy:'RETRY'});
 const startedOnce=ref(false);
 const launchPayload=()=>debugLaunchPayload(props.game,{...options,skipGameStartAudio:startedOnce.value});
 const blank=()=>Array.from({length:props.game.siteSizeHeight},()=>Array.from({length:props.game.siteSizeWidth},()=>({r:0,g:0,b:0})));
