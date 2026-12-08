@@ -89,9 +89,9 @@ test('the verifier rejects unsafe fuses and incorrect embedded ASAR hashes', asy
 test('the verifier rejects a missing play EXE or one still using the primary icon', async (t) => {
   const { output, standardPath, playPath } = await fixture(t)
   await writeFile(playPath, await readFile(standardPath))
-  await assert.rejects(verifyPortableProtection(output), /LED Game Play\.exe: Embedded Windows application icon does not match/)
+  await assert.rejects(verifyPortableProtection(output), /touch_display_direct_start\.exe: Embedded Windows application icon does not match/)
   await rm(playPath)
-  await assert.rejects(verifyPortableProtection(output), /LED Game Play\.exe:.*ENOENT/)
+  await assert.rejects(verifyPortableProtection(output), /touch_display_direct_start\.exe:.*ENOENT/)
 })
 
 test('the verifier checks fuses on the play executable independently', async (t) => {
@@ -101,7 +101,7 @@ test('the verifier checks fuses on the play executable independently', async (t)
   assert.ok(offset >= 0)
   bytes[offset + fuseSentinel.length + 2] = 49
   await writeFile(playPath, bytes)
-  await assert.rejects(verifyPortableProtection(output), /LED Game Play\.exe: Unsafe Electron fuse: RunAsNode/)
+  await assert.rejects(verifyPortableProtection(output), /touch_display_direct_start\.exe: Unsafe Electron fuse: RunAsNode/)
 })
 
 test('the verifier rejects a replaced external JAR', async (t) => {

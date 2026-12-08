@@ -89,7 +89,7 @@ await withApp(releaseExtractedAgain, async url => {
   const status = await activation(url)
   assert.equal(status.machineCode, first.machineCode)
   assert.equal(status.activated, true)
-}, 'LED Game Play.exe')
+}, 'touch_display_direct_start.exe')
 console.log('The same customer ZIP reused its license after extraction to another directory.')
 
 await withApp(releaseSecond, async url => {

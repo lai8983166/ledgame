@@ -31,6 +31,7 @@ function fixture(t, { existing = true } = {}) {
   write(root, 'defaults/elc408/conf.json', 'factory-controller')
   if (existing) {
     write(source, 'LED Game.exe', 'old-program')
+    write(source, 'LED Game Play.exe', 'old-play-program')
     write(source, 'data/database/runtime/ledgame.mv.db', 'edited-games-and-spirits')
     write(source, 'data/database/backups/saved.mv.db', 'saved-backup')
     write(source, 'data/settings/application.json', '{"coinCount":7}')
@@ -60,7 +61,7 @@ function fileList(directory, relative = '') {
 async function fakeBuild({ projectRoot, config, targets }) {
   const app = path.join(config.directories.output, 'win-unpacked')
   write(app, 'LED Game.exe', 'new-program')
-  write(app, 'LED Game Play.exe', 'new-play-program')
+  write(app, 'touch_display_direct_start.exe', 'new-play-program')
   for (const [entries, prefix] of [[config.extraResources, 'resources'], [config.extraFiles, '']]) {
     for (const entry of entries) {
       const from = path.resolve(projectRoot, entry.from)
@@ -77,11 +78,11 @@ const signaturePayload = bytes => Buffer.concat([Buffer.from('LED-ACTIVATION-BUI
 const signer = () => bytes => sign(null, signaturePayload(bytes), privateKey)
 const verify = directory => {
   assert.equal(fs.readFileSync(path.join(directory, 'LED Game.exe'), 'utf8'), 'new-program')
-  assert.equal(fs.readFileSync(path.join(directory, 'LED Game Play.exe'), 'utf8'), 'new-play-program')
+  assert.equal(fs.readFileSync(path.join(directory, 'touch_display_direct_start.exe'), 'utf8'), 'new-play-program')
 }
 const verifyArchive = archive => {
   const entries = JSON.parse(fs.readFileSync(archive, 'utf8'))
-  for (const name of ['LED Game.exe', 'LED Game Play.exe']) {
+  for (const name of ['LED Game.exe', 'touch_display_direct_start.exe']) {
     assert.ok(entries.includes(name), `Missing ${name} in ZIP`)
   }
 }
@@ -97,8 +98,11 @@ test('rebuilding retains edited data and resources, while ZIP excludes machine l
   assert.match(result.buildIds.release, /^[0-9a-f-]{36}$/)
   assert.deepEqual(await preservedFingerprint(current.source), before)
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game.exe'), 'utf8'), 'new-program')
-  assert.equal(fs.readFileSync(path.join(current.source, 'LED Game Play.exe'), 'utf8'), 'new-play-program')
+  assert.equal(fs.readFileSync(path.join(current.source, 'touch_display_direct_start.exe'), 'utf8'), 'new-play-program')
+  assert.equal(fs.existsSync(path.join(current.source, 'LED Game Play.exe')), false)
+  assert.equal(fs.readFileSync(path.join(result.work, 'LED Game Play.exe'), 'utf8'), 'old-play-program')
   const archived = JSON.parse(fs.readFileSync(result.archives[0], 'utf8'))
+  assert.equal(archived.includes('LED Game Play.exe'), false)
   for (const required of ['data/database/runtime/ledgame.mv.db', 'data/database/backups/saved.mv.db',
     'data/settings/application.json', 'data/settings/language.json',
     'data/branding/application-icon-user.png', 'data/branding/secondary-display-background-user.png',
@@ -201,7 +205,7 @@ test('a ZIP missing the play executable is rejected before replacing either rele
   await assert.rejects(run(current, { build: async options => {
     await fakeBuild(options)
     if (options.targets.includes('zip')) write(options.config.directories.output, 'LED Game-test-win.zip', JSON.stringify(['LED Game.exe']))
-  } }), /Missing LED Game Play\.exe in ZIP/)
+  } }), /Missing touch_display_direct_start\.exe in ZIP/)
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game.exe'), 'utf8'), 'old-program')
   assert.equal(fs.readFileSync(previousArchive, 'utf8'), 'previous ZIP')
 })

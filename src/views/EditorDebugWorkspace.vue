@@ -37,8 +37,7 @@ const hardwareWarning=computed(()=>sessionId.value && state.value.sessionId===se
   ? hardwareMessage(state.value.hardwareWarning || '') : entryHardwareWarning.value);
 const playerCounts=computed(()=>debugPlayerCounts(props.game));
 const options=reactive({userCount:props.game.type==='rank' && playerCounts.value.includes(2) ? 2 : playerCounts.value[0] || 1,startLevel:Math.min(props.startLevelIndex+1,props.game.levels?.length || 1),launchMethod:'debug',stageFailurePolicy:'RETRY'});
-const startedOnce=ref(false);
-const launchPayload=()=>debugLaunchPayload(props.game,{...options,skipGameStartAudio:startedOnce.value});
+const launchPayload=()=>debugLaunchPayload(props.game,options);
 const blank=()=>Array.from({length:props.game.siteSizeHeight},()=>Array.from({length:props.game.siteSizeWidth},()=>({r:0,g:0,b:0})));
 const pixels=ref(blank());
 const active=computed(()=>sessionId.value && state.value.sessionId===sessionId.value && ['STARTING','RUNNING','SETTLING','PAUSED'].includes(state.value.engineState));
@@ -169,7 +168,6 @@ async function launch(fn){
       await fn();
       if(!enough.value)return true;
       apply(await api.confirmPreparation(sessionId.value));
-      startedOnce.value=true;
     } catch (error) {
       startupInProgress.value=false;
       throw error;

@@ -8,6 +8,7 @@ const PERSISTENT_DATA = ['database', 'settings', 'branding']
 const PRESERVED_ROOTS = ['data', 'resources/media', 'elc408']
 const ACTIVATION_MANIFEST = 'activation-build.json'
 const ACTIVATION_SIGNATURE = 'activation-build.sig'
+const LEGACY_PLAY_EXECUTABLE = 'LED Game Play.exe'
 
 function buildEnvironment() {
   const env = { ...process.env }
@@ -373,6 +374,14 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       copyTree(development.app, source, { skipData: hadSourceData, workspaceRoot: projectRoot })
       await verify(source)
       verifyBuildIdentity(source, development.identity)
+      const legacyExecutable = path.join(source, LEGACY_PLAY_EXECUTABLE)
+      if (exists(legacyExecutable)) {
+        requireUnlinkedAncestors(source, legacyExecutable)
+        if (!fs.lstatSync(legacyExecutable).isFile()) {
+          throw new Error(`Expected a regular legacy launcher file: ${legacyExecutable}`)
+        }
+        fs.renameSync(legacyExecutable, path.join(work, LEGACY_PLAY_EXECUTABLE))
+      }
     }
     const archive = customer ? inside(release, path.join(release, path.basename(customer.archive))) : null
     if (archive) publishArchive(customer.archive, archive)

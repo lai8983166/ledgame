@@ -16,9 +16,10 @@ const launchIpc = main.slice(
 )
 
 test('only the packaged player executable selects direct game entry', () => {
+  assert.equal(gameExecutableName, 'touch_display_direct_start.exe')
   assert.equal(executableStartsGame(true, `C:\\LED game folder\\${gameExecutableName.toUpperCase()}`), true)
   assert.equal(executableStartsGame(true, 'C:/LED game folder/LED Game.exe'), false)
-  assert.equal(executableStartsGame(false, '/development/LED Game Play.exe'), false)
+  assert.equal(executableStartsGame(false, '/development/touch_display_direct_start.exe'), false)
 })
 
 function fixture({ direct = false, mainReady = true, player = false } = {}) {

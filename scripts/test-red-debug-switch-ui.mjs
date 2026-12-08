@@ -97,20 +97,20 @@ try {
     assert.equal(await page.locator('[data-debug-level][aria-pressed="true"]').count(),1);
     await expect(page.locator('.debug-level-configuration')).toHaveCount(0);
     assert.equal(await count('prepare'),0);
-    await page.locator('[data-debug-level="0"]').click();
   });
   await button('开始游戏').click();
+  assert.equal((await snapshot()).currentStageIndex, 1);
   assert.equal(await page.evaluate(()=>window.fixture.requests.find(item=>item[0]==='prepare')[1].skipGameStartAudio===true),false);
   await check('运行中一次命令立即切到所选关，不重新准备且重置本局显示', async () => {
     await page.evaluate(() => window.fixture.publish({ gameplay: { score: 99, life: 1 }, gameTime: { mode: 'LIMITED', remainingMillis: 7000 } }));
-    await expect(level(1)).toBeEnabled(); await level(1).click();
-    const state = await snapshot(); assert.equal(state.currentStageIndex, 1);
+    await expect(level(0)).toBeEnabled(); await level(0).click();
+    const state = await snapshot(); assert.equal(state.currentStageIndex, 0);
     assert.deepEqual(state.gameplay, { score: 0, life: 3 }); assert.equal(state.gameTime.remainingMillis, 120000);
     const last = await page.evaluate(() => window.fixture.requests.at(-1));
-    assert.equal(last[1].command, 'switchlevel'); assert.equal(last[1].levelIndex,1);
+    assert.equal(last[1].command, 'switchlevel'); assert.equal(last[1].levelIndex,0);
     assert.equal(await count('prepare'),1); assert.equal(await count('confirm'),1);
     await button('重新开始').click();
-    assert.equal(await page.evaluate(()=>window.fixture.requests.filter(item=>item[0]==='prepare').at(-1)[1].skipGameStartAudio),true);
+    assert.equal(await page.evaluate(()=>window.fixture.requests.filter(item=>item[0]==='prepare').at(-1)[1].skipGameStartAudio===true),false);
   });
   await check('暂停中同样从所选关重新运行，准备和过渡中禁用切关', async () => {
     await button('暂停').click(); await page.locator('[data-debug-level="2"]').click();
@@ -149,10 +149,16 @@ try {
     await page.evaluate(() => { window.fixture.failPrepare = true; }); await button('重新开始').click();
     await expect(page.getByRole('alert')).toContainText('准备失败'); await expect(button('开始游戏')).toBeEnabled();
     await page.evaluate(() => { window.fixture.failPrepare = false; }); await level(2).click(); await button('开始游戏').click(); assert.equal((await snapshot()).currentStageIndex, 2);
+    assert.equal(await page.evaluate(()=>window.fixture.requests.filter(item=>item[0]==='prepare').at(-1)[1].skipGameStartAudio===true),false);
   });
   await check('手环切关复用当前参与者直接运行，不再重新扫码准备', async () => {
     await page.evaluate(async () => { await window.getComponentSetup().cleanup(); window.mountComponent('EditorDebugWorkspace', { game: { ...window.fixture.game, type: 'rank' } }); });
-    await page.evaluate(()=>window.getComponentSetup().options.launchMethod='wristband'); await button('开始游戏').click();
+    await page.evaluate(() => {
+      const { options } = window.getComponentSetup();
+      options.userCount = 1;
+      options.launchMethod = 'wristband';
+    });
+    await button('开始游戏').click();
     assert.equal(await page.evaluate(()=>window.fixture.requests.filter(item=>item[0]==='prepare').at(-1)[1].skipGameStartAudio===true),false);
     await expect(page.locator('.debug-scan-backdrop')).toBeVisible(); await expect(level(0)).toBeDisabled();
     await page.keyboard.type('123456'); await page.keyboard.press('Enter'); await button('开始游戏').click();
