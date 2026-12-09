@@ -79,6 +79,9 @@ const idleVideoFailed = ref(false);
 const idleAwakeRequested = ref(false);
 const presentationMode = ref("debug");
 const entryMethod = ref("touch");
+const entrySettingsReady = ref(false);
+const requiredCoinCount = ref(1);
+const receivedCoinCount = ref(0);
 const touchIdlePromptTexts = ref({});
 const touchIdlePromptFontSize = ref(72);
 const idlePromptFading = ref(false);
@@ -218,6 +221,17 @@ const preparationStepTimeoutVisible = computed(() =>
   }),
 );
 const isWristbandEntry = computed(() => entryMethod.value === "wristband");
+const isCoinEntry = computed(() => entryMethod.value === "coin");
+const waitingForCoins = computed(() =>
+  isCoinEntry.value && receivedCoinCount.value < requiredCoinCount.value,
+);
+const canWakeFromIdle = computed(() =>
+  view.value === "IDLE" && entrySettingsReady.value && !loadingState.value &&
+  !showGameWaiting.value && !busyAction.value,
+);
+watch([view, entryMethod, requiredCoinCount], () => {
+  receivedCoinCount.value = 0;
+}, { flush: "sync" });
 const playerAccesses = computed(() => runtimeState.value.playerAccesses || []);
 const playerAccess = computed(() => playerAccesses.value[0] || null);
 const requiredPlayerCount = computed(() =>
@@ -320,6 +334,12 @@ const gameBackgroundStyle = computed(() =>
 );
 const idlePrompt = computed(() => {
   if (busyAction.value === "wake") return t("touch.waking");
+  if (waitingForCoins.value) {
+    return t("touch.insertCoins", {
+      received: receivedCoinCount.value,
+      required: requiredCoinCount.value,
+    });
+  }
   return touchIdlePromptTexts.value[locale.value] || defaultIdlePrompt();
 });
 const showIdleVideo = computed(
@@ -343,6 +363,7 @@ onMounted(async () => {
   }, 1000);
   document.addEventListener("visibilitychange", resumeIdleVideoWhenVisible);
   window.addEventListener("focus", resumeIdleVideoWhenVisible);
+  window.addEventListener("keydown", handleCoinKeydown, true);
   removeStateListener = api?.onEngineState?.((state) => {
     stateCoordinator.applyBroadcast(state);
   });
@@ -369,6 +390,7 @@ onUnmounted(() => {
   touchMounted = false;
   document.removeEventListener("visibilitychange", resumeIdleVideoWhenVisible);
   window.removeEventListener("focus", resumeIdleVideoWhenVisible);
+  window.removeEventListener("keydown", handleCoinKeydown, true);
   removeStateListener?.();
   removePresentationListener?.();
   removeSettingsListener?.();
@@ -564,12 +586,13 @@ function applyPresentationMode(mode) {
 }
 
 async function loadApplicationSettings() {
-  if (!window.appSettings?.get) return;
+  let settings;
   try {
-    applyApplicationSettings(await window.appSettings.get());
+    settings = await window.appSettings?.get?.();
   } catch (_error) {
-    applyApplicationSettings(null);
+    settings = null;
   }
+  if (!entrySettingsReady.value) applyApplicationSettings(settings);
 }
 
 function applyApplicationSettings(settings) {
@@ -581,6 +604,11 @@ function applyApplicationSettings(settings) {
       : settings?.entryMethod === "coin"
         ? "coin"
         : "touch";
+  const coinCount = settings?.coinCount;
+  requiredCoinCount.value = Number.isInteger(coinCount) && coinCount >= 1 && coinCount <= 999
+    ? coinCount
+    : 1;
+  entrySettingsReady.value = true;
   const promptTexts =
     settings?.touchIdlePromptTexts &&
     typeof settings.touchIdlePromptTexts === "object"
@@ -621,6 +649,16 @@ function stopIdlePromptAnimation() {
     idlePromptTimer = null;
   }
   idlePromptFading.value = false;
+}
+
+function handleCoinKeydown(event) {
+  if (!isCoinEntry.value || event.key.toLowerCase() !== "r" ||
+      !event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+
+  event.preventDefault();
+  if (event.repeat || event.isComposing || !canWakeFromIdle.value) return;
+  if (waitingForCoins.value) receivedCoinCount.value += 1;
+  if (!waitingForCoins.value) void wakeTouch();
 }
 
 function handleIdleKeydown(event) {
@@ -738,8 +776,11 @@ async function runAction(name, action, { refreshOnError = false } = {}) {
 }
 
 async function wakeTouch() {
+  if (!canWakeFromIdle.value || waitingForCoins.value) return;
   idleAwakeRequested.value = true;
-  const result = await runAction("wake", () => api.createPreparation());
+  const result = await runAction("wake", () => api.createPreparation(), {
+    refreshOnError: isCoinEntry.value,
+  });
   if (!result && view.value === "IDLE") {
     idleAwakeRequested.value = false;
   }
@@ -1508,9 +1549,9 @@ async function confirmReturnToIdle() {
       v-else-if="view === 'IDLE' && !showGameWaiting"
       class="touch-idle-action"
       data-testid="game-touch-idle"
-      :aria-disabled="Boolean(busyAction)"
-      role="button"
-      tabindex="0"
+      :aria-disabled="waitingForCoins ? undefined : !canWakeFromIdle"
+      :role="waitingForCoins ? undefined : 'button'"
+      :tabindex="waitingForCoins ? undefined : 0"
       @click="wakeTouch"
       @keydown="handleIdleKeydown"
     >

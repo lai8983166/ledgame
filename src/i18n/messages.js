@@ -1515,6 +1515,26 @@ for (const [locale,[secondaryIdleTopTitle,secondaryIdleBottomTitle,coinCount]] o
   mergedMessages[locale].applicationSettings = {...mergedMessages[locale].applicationSettings,secondaryIdleTopTitle,secondaryIdleBottomTitle,coinCount};
 }
 
+const insertCoinsLabels = {
+  'zh-CN': '请投币 {received}/{required}',
+  'en-US': 'Insert coins {received}/{required}',
+  'es-ES': 'Introduce monedas {received}/{required}',
+  'pt-PT': 'Insira moedas {received}/{required}',
+  'fr-FR': 'Insérez des pièces {received}/{required}',
+  'de-DE': 'Münzen einwerfen {received}/{required}',
+  'pl-PL': 'Wrzuć monety {received}/{required}',
+  'ru-RU': 'Вставьте монеты {received}/{required}',
+  'vi-VN': 'Vui lòng bỏ xu {received}/{required}',
+  'it-IT': 'Inserisci le monete {received}/{required}',
+  'cs-CZ': 'Vložte mince {received}/{required}',
+  'ko-KR': '동전을 넣어 주세요 {received}/{required}',
+  'ro-RO': 'Introduceți monede {received}/{required}',
+  'ar-SA': 'أدخل العملات {received}/{required}',
+};
+for (const [locale, insertCoins] of Object.entries(insertCoinsLabels)) {
+  mergedMessages[locale].touch = { ...mergedMessages[locale].touch, insertCoins };
+}
+
 const redChecklistLabels = {
   'zh-CN': ['选择', '画笔', '橡皮', '删除关卡 {name}', '切换关卡', 'X 范围', 'Y 范围'],
   'en-US': ['Select', 'Brush', 'Eraser', 'Delete level {name}', 'Switch level', 'X range', 'Y range'],

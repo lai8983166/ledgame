@@ -143,11 +143,49 @@ try {
     touch = context.pages().find(item => item.url().includes('window=touch'));
     return Boolean(touch);
   }).toBe(true);
-  await touch.getByTestId('game-touch-idle').click();
+  const idle = touch.getByTestId('game-touch-idle');
+  const prompt = idle.locator('.touch-idle-title-face');
+  const touchShell = touch.getByTestId('game-touch');
+  const readState = () => touch.evaluate(async () => (await window.ledGame.touchGameState()).data);
+  await expect(prompt).toHaveText('请投币 0/3');
+  await idle.dispatchEvent('click');
+  await idle.dispatchEvent('keydown', { key: 'Enter' });
+  await idle.dispatchEvent('keydown', { key: ' ' });
+  await expect(idle.locator('.touch-language-trigger')).toBeEnabled();
+  assert.equal((await readState()).engineState, 'IDLE');
+
+  await touch.keyboard.down('Control');
+  await touch.keyboard.down('r');
+  await touch.keyboard.down('r');
+  await touch.keyboard.up('r');
+  await touch.keyboard.up('Control');
+  await expect(prompt).toHaveText('请投币 1/3');
+
+  await touch.keyboard.press('Control+r');
+  await expect(prompt).toHaveText('请投币 2/3');
+  assert.equal((await readState()).engineState, 'IDLE');
+
+  await touch.keyboard.press('Control+r');
+  await expect(touchShell).toHaveAttribute('data-state', 'PREPARING');
+  const sessionId = (await readState()).preparation.sessionId;
+  await touch.keyboard.press('Control+r');
+  assert.equal((await readState()).preparation.sessionId, sessionId);
   await touch.getByTestId('game-player-count-1').click();
-  await expect(touch.getByTestId('game-touch')).toHaveAttribute('data-preparation-step', 'game');
+  await expect(touchShell).toHaveAttribute('data-preparation-step', 'game');
   await expect(touch.getByTestId('game-wristband-prompt')).toHaveCount(0);
-  console.log('投币配置顺序、持久化与触屏开局流程，调试助手标题和空白版本记录通过');
+
+  await touch.locator('.touch-wizard-cancel').click();
+  await expect(prompt).toHaveText('请投币 0/3');
+  await touch.keyboard.press('Control+r');
+  await expect(prompt).toHaveText('请投币 1/3');
+  await page.evaluate(() => window.appSettings.update({ coinCount: 2 }));
+  await expect(prompt).toHaveText('请投币 0/2');
+  await page.evaluate(() => window.appSettings.update({ entryMethod: 'touch' }));
+  await expect(idle).toHaveAttribute('aria-disabled', 'false');
+  await idle.click();
+  await expect(touchShell).toHaveAttribute('data-state', 'PREPARING');
+  console.log('投币配置持久化、去除自动重复、达标开局、跨局与改配置清零、触屏直接开局通过');
+  console.log('调试助手标题和空白版本记录通过');
 } catch (error) {
   if (page && !page.isClosed()) await page.screenshot({ path: path.join(data, 'failure.png') });
   console.error('验收目录 ' + data);
