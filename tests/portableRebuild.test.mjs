@@ -68,7 +68,11 @@ async function fakeBuild({ projectRoot, config, targets }) {
       if (fs.existsSync(from)) fs.cpSync(from, path.join(app, prefix, entry.to), { recursive: true })
     }
   }
-  if (targets.includes('zip')) write(config.directories.output, 'LED Game-test-win.zip', JSON.stringify(fileList(app)))
+  if (targets.includes('zip')) {
+    const archive = (config.win?.artifactName ?? 'LED Game-test-win.zip')
+      .replace('${productName}', 'LED Game').replace('${ext}', 'zip')
+    write(config.directories.output, archive, JSON.stringify(fileList(app)))
+  }
 }
 
 const noProcesses = () => []
@@ -232,6 +236,23 @@ test('linked source directories and output paths outside the project are rejecte
   assert.equal(fs.readFileSync(path.join(current.root, 'outside-preserved/sensitive.txt'), 'utf8'), 'never-follow')
   write(current.root, 'electron-builder.json', JSON.stringify({ directories: { output: '../outside-release' } }))
   await assert.rejects(run(current), /must remain inside/)
+})
+
+test('new versions publish separate ZIPs and reuse the same unpacked directory', async t => {
+  const current = fixture(t)
+  const priorArchive = path.join(current.root, 'release', 'LED Game-0.1.0-win.zip')
+  fs.writeFileSync(priorArchive, 'previous-archive')
+  write(current.root, 'package.json', JSON.stringify({ version: '1.0.3' }))
+  const first = await run(current)
+  write(current.root, 'package.json', JSON.stringify({ version: '1.0.4' }))
+  const second = await run(current)
+
+  assert.equal(first.source, current.source)
+  assert.equal(second.source, current.source)
+  assert.deepEqual(first.archives.map(file => path.basename(file)), ['LED Game-1.03-win.zip'])
+  assert.deepEqual(second.archives.map(file => path.basename(file)), ['LED Game-1.04-win.zip'])
+  assert.ok(fs.existsSync(first.archives[0]))
+  assert.equal(fs.readFileSync(priorArchive, 'utf8'), 'previous-archive')
 })
 
 test('ZIP publication retains the previous archive when copying is interrupted', t => {

@@ -206,6 +206,13 @@ async function requireStopped(source, probe) {
 function createBuildConfig(base, snapshot, output, projectRoot) {
   const config = structuredClone(base)
   config.directories = { ...config.directories, output }
+  const { version } = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'))
+  const compactVersion = /^(\d+)\.0\.(\d+)$/.exec(version)
+  if (compactVersion) {
+    const [, major, patch] = compactVersion
+    const releaseVersion = `${major}.${patch.padStart(2, '0')}`
+    config.win = { ...config.win, artifactName: `\${productName}-${releaseVersion}-win.\${ext}` }
+  }
   config.extraResources = (config.extraResources || []).map(entry => {
     if (typeof entry !== 'object' || entry.to !== 'media' || !exists(path.join(snapshot, 'resources', 'media'))) return entry
     return { from: path.join(snapshot, 'resources', 'media'), to: 'media', filter: ['**/*'] }
