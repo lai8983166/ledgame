@@ -1388,9 +1388,6 @@ for (const locale of canonicalLocales) {
   if (languageCopy[locale]) {
     mergedMessages[locale] = mergeCatalog(mergedMessages[locale] || {}, { language: languageCopy[locale] });
   }
-  if (generatedTranslations[locale]) {
-    mergedMessages[locale] = mergeCatalog(mergedMessages[locale] || {}, generatedTranslations[locale]);
-  }
 }
 
 const memberPlatformDefaults = {
@@ -1725,7 +1722,12 @@ for (const [locale, operationSuccess] of Object.entries(operationSuccessLabels))
 }
 
 export const authoredMessages = Object.fromEntries(
-  canonicalLocales.map((locale) => [locale, mergedMessages[locale] || {}]),
+  canonicalLocales.map((locale) => [
+    locale,
+    locale === "zh-CN"
+      ? mergedMessages[locale]
+      : mergeCatalog(mergedMessages[locale] || {}, generatedTranslations[locale] || {}),
+  ]),
 );
 
 export const messages = Object.fromEntries(

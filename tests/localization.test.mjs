@@ -136,11 +136,13 @@ test("language view exposes all supported locales with native labels and bundled
 });
 
 test("authored coverage reports fallback copy and excludes completed translations", () => {
-  const base = flattenCatalog(authoredMessages["en-US"]);
+  const base = flattenCatalog(authoredMessages["zh-CN"]);
   const queue = createMissingQueue(base, authoredMessages);
   const [missingKey] = Object.keys(queue.targets["es-ES"]);
   assert.ok(missingKey);
-  assert.equal(flattenCatalog(messages["es-ES"])[missingKey], base[missingKey]);
+  assert.equal(queue.sourceLocale, "zh-CN");
+  assert.equal(queue.targets["es-ES"][missingKey].source, base[missingKey]);
+  assert.equal(flattenCatalog(messages["es-ES"])[missingKey], flattenCatalog(authoredMessages["en-US"])[missingKey]);
   assert.equal(queue.targets["es-ES"]["language.title"], undefined);
 
   const completed = structuredClone(authoredMessages);
