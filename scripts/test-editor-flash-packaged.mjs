@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Real EXE and backend, isolated database; --baseline records the old focus calls.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -10,6 +11,7 @@ const {_electron,expect}=createRequire(path.join(root,'../ledGame-platform/packa
 const baseline=process.argv.includes('--baseline');
 await mkdir(path.join(root,'.build'),{recursive:true});
 const data=await mkdtemp(path.join(root,'.build/editor-flash-packaged-'));
+cleanOnSuccess(data);
 async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 const port=await freePort(),framePort=await freePort();
 const env={...process.env,LED_USER_DATA_DIR:data,LED_PORTABLE_BACKEND_PORT:String(port),LED_DEBUG_TCP_PORT:String(framePort),LED_ROOM_CONNECTION_ENABLED:'false',ELC408_ENABLED:'false',LED_DISABLE_DEVTOOLS:'1'};

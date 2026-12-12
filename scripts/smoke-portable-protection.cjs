@@ -1,3 +1,4 @@
+const { cleanTestRuntime } = require('./lib/clean-test-runtime.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -187,8 +188,7 @@ async function smokePortableProtection(directory) {
   } finally {
     stop()
     fs.writeFileSync(path.join(work, 'result.json'), JSON.stringify(summary, null, 2))
-    // Retain the disposable package with the logs for inspection. No release
-    // files or existing user data are removed by this acceptance command.
+    if (summary.passed) cleanTestRuntime(work)
     console.log(`Protection smoke logs: ${work}`)
   }
 }

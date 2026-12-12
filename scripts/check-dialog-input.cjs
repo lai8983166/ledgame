@@ -1,3 +1,4 @@
+const { cleanTestRuntime } = require('./lib/clean-test-runtime.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -256,6 +257,7 @@ async function runDialogInputChecks({ electron = false, hold = false } = {}) {
         ['/PID', String(server.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }) } catch {}
     } else server.kill('SIGTERM')
     fs.writeFileSync(path.join(work, 'result.json'), JSON.stringify(report, null, 2))
+    if (report.passed) cleanTestRuntime(work)
     console.log(`Dialog input regression evidence: ${work}`)
   }
 }

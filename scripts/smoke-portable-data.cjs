@@ -1,3 +1,4 @@
+const { cleanTestRuntime } = require('./lib/clean-test-runtime.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
@@ -275,6 +276,7 @@ async function smokePortableData(directory) {
       try { await stop(run) } catch (error) { summary.cleanupFailure = error.stack || String(error) }
     }
     fs.writeFileSync(path.join(work, 'result.json'), JSON.stringify(summary, null, 2))
+    if (summary.passed && !summary.cleanupFailure) cleanTestRuntime(work)
     console.log(`Portable data smoke logs: ${work}`)
   }
 }

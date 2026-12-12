@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
@@ -15,6 +16,7 @@ const signingKey = await readFile(keyPath)
 const build = path.resolve('.build')
 await mkdir(build, { recursive: true })
 const userData = await mkdtemp(path.join(build, 'release-activation-smoke-'))
+cleanOnSuccess(userData);
 const startupLog = path.join(userData, 'logs', 'startup.log')
 
 async function withApp(directory, check, executable = 'LED Game.exe') {

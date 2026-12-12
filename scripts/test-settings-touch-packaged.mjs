@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -11,6 +12,7 @@ const require = createRequire(path.join(root, '../ledGame-platform/package.json'
 const { _electron, expect } = require('@playwright/test');
 await mkdir(path.join(root, '.build'), { recursive: true });
 const data = await mkdtemp(path.join(root, '.build/settings-touch-packaged-'));
+cleanOnSuccess(data);
 const healthRequests = [];
 const member = http.createServer((request, response) => {
   healthRequests.push(request.url);

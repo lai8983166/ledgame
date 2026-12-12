@@ -126,12 +126,38 @@ test('release identities rotate independently while development identity stays s
   assert.equal(first.buildIds.development, second.buildIds.development)
   assert.notEqual(first.buildIds.release, second.buildIds.release)
   for (const [kind, buildId] of Object.entries(second.buildIds)) {
-    const resources = path.join(second.work, kind, 'output/win-unpacked/resources')
+    const resources = path.join(second.work, kind)
+    assert.equal(fs.existsSync(path.join(resources, 'output')), false)
     const manifest = fs.readFileSync(path.join(resources, 'activation-build.json'))
     const signature = Buffer.from(fs.readFileSync(path.join(resources, 'activation-build.sig'), 'utf8'), 'base64')
     assert.deepEqual(JSON.parse(manifest), { schemaVersion: 1, kind, buildId })
     assert.ok(verifySignature(null, signaturePayload(manifest), publicKey, signature))
   }
+})
+
+test('successful runs rotate two snapshots and leave failed builds and unrelated directories intact', async t => {
+  const current = fixture(t)
+  const first = await run(current)
+  const other = path.join(current.root, '.build', 'portable-rebuild-ABC123')
+  write(other, 'result.json', '{}')
+  write(other, 'snapshot/file', 'unrelated')
+  let failedOutput
+  await assert.rejects(run(current, { build: options => {
+    failedOutput = options.config.directories.output
+    write(failedOutput, 'diagnostic', 'failed')
+    throw new Error('failed build')
+  } }), /failed build/)
+  const second = await run(current, { target: 'dir' })
+  assert.ok(fs.existsSync(path.join(first.work, 'snapshot')))
+  const third = await run(current, { target: 'zip' })
+  assert.equal(fs.existsSync(path.join(first.work, 'snapshot')), false)
+  for (const result of [second, third]) {
+    assert.ok(fs.existsSync(path.join(result.work, 'snapshot/data/database/runtime/ledgame.mv.db')))
+    assert.equal(fs.existsSync(path.join(result.work, 'development/output')), false)
+  }
+  assert.ok(fs.existsSync(path.join(failedOutput, 'diagnostic')))
+  assert.ok(fs.existsSync(path.resolve(failedOutput, '../../snapshot/data')))
+  assert.ok(fs.existsSync(path.join(other, 'snapshot/file')))
 })
 
 test('a first build uses seed media and controller defaults without borrowing other data', async t => {

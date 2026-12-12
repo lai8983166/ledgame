@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
@@ -9,6 +10,7 @@ const require=createRequire(path.resolve(root,'../ledGame-platform/package.json'
 const {_electron}=require('playwright');
 await mkdir(path.join(root,'.build'),{recursive:true});
 const data=await mkdtemp(path.join(root,'.build/catalog-packaged-'));
+cleanOnSuccess(data);
 const media=path.join(data,'media');
 await mkdir(path.join(media,'A/B'),{recursive:true});
 await mkdir(path.join(media,'C'),{recursive:true});

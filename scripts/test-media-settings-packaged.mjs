@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, unlink } from 'node:fs/promises';
@@ -13,6 +14,7 @@ const { chromium, expect: baseExpect } = require('@playwright/test');
 const expect = baseExpect.configure({ timeout: 30_000 });
 await mkdir(path.join(root, '.build'), { recursive: true });
 const data = await mkdtemp(path.join(root, '.build/media-settings-packaged-'));
+cleanOnSuccess(data);
 const media = path.join(data, 'media');
 const fixtures = path.resolve(root, '../ledGame-backend/media');
 await mkdir(media);

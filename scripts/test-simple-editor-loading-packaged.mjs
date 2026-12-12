@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Packaged large-document acceptance. Only an isolated database copy is written.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -58,4 +59,5 @@ try {
 } finally {
   await mkdir(app.runtime.directory,{recursive:true});await writeFile(path.join(app.runtime.directory,'大游戏加载验证.json'),JSON.stringify({records,errors,isolation:app.runtime.directory},null,2));
   await app.close();console.log('隔离验收目录：'+app.runtime.directory);
+  cleanOnSuccess(app.runtime.directory);
 }

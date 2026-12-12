@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
@@ -11,6 +12,7 @@ const require=createRequire(path.join(root,'../ledGame-platform/package.json'));
 const {_electron}=require('playwright');const expect=require('@playwright/test').expect.configure({timeout:30000});
 await mkdir(path.join(root,'.build'),{recursive:true});
 const data=await mkdtemp(path.join(root,'.build/editor-debug-packaged-'));
+cleanOnSuccess(data);
 const gifHashSource=path.join(data,'StandbyHashes.java');
 await writeFile(gifHashSource,`import com.ledgame.GameApp.Runtime.GIFUtils;
 import java.nio.file.Path;

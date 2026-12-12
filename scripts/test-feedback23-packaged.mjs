@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Actual release EXE, isolated copied database, settings and media directory.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const {_electron,expect}=createRequire(path.join(root,'../ledGame-platform/package.json'))('@playwright/test');
 const data=await mkdtemp(path.join(root,'.build/feedback23-packaged-'));
+cleanOnSuccess(data);
 const media=path.join(data,'media');await mkdir(media);await mkdir(path.join(data,'settings'));
 await writeFile(path.join(media,'cover.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400"><rect width="200" height="400" fill="blue"/></svg>');
 await writeFile(path.join(data,'settings/application.json'),JSON.stringify({applicationTitle:'23项反馈验收',touchExitPassword:'998877'}));

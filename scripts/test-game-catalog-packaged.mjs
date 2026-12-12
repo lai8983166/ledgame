@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Packaged Electron + embedded backend; all writes go to an isolated userData.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -9,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { _electron, expect } = createRequire(path.join(root, '../ledGame-platform/package.json'))('@playwright/test');
 await mkdir(path.join(root, '.build'), { recursive: true });
 const data = await mkdtemp(path.join(root, '.build/game-catalog-packaged-'));
+cleanOnSuccess(data);
 const media = path.join(data, 'media'); await mkdir(media);
 await copyFile(path.join(root,'build-resources/media/危险来袭.mp3'),path.join(media,'危险来袭.mp3'));
 const file = path.join(data, 'roundtrip.game.json');

@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Real packaged UI, IPC and backend. All database/media writes are isolated.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -9,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { _electron, expect } = createRequire(path.join(root, '../ledGame-platform/package.json'))('@playwright/test');
 await mkdir(path.join(root, '.build'), { recursive:true });
 const data = await mkdtemp(path.join(root, '.build/game-creation-packaged-'));
+cleanOnSuccess(data);
 const media = path.join(data, 'media'), source = path.join(data, 'external.svg');
 await mkdir(media);
 const sourceBytes = '<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><rect width="3" height="2" fill="lime"/></svg>';

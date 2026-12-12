@@ -296,6 +296,48 @@ async function verifyReleaseArchive(archivePath, stagedApp) {
   }
 }
 
+// Called under the publication lock. Only trust completed builds for this release root.
+function cleanSuccessfulBuilds(buildRoot, source, currentWork) {
+  const completed = []
+  for (const entry of fs.readdirSync(buildRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^portable-rebuild-[a-zA-Z0-9]{6}$/.test(entry.name)) continue
+    const work = inside(buildRoot, path.join(buildRoot, entry.name))
+    const record = path.join(work, 'result.json')
+    try {
+      requireUnlinkedAncestors(buildRoot, record)
+      if (!exists(record)) continue
+      const result = JSON.parse(fs.readFileSync(record, 'utf8'))
+      if (result.passed !== true || result.work !== work || result.source !== source) continue
+      for (const relative of ['development/output', 'release/output', 'output']) {
+        removeBuildDirectory(buildRoot, work, relative)
+      }
+      const snapshot = path.join(work, 'snapshot')
+      requireUnlinkedAncestors(buildRoot, snapshot)
+      if (!exists(snapshot) || !exists(path.join(work, 'snapshot-manifest.json'))) continue
+      requireRealDirectory(snapshot)
+      completed.push({ work, time: fs.statSync(record).mtimeMs })
+    } catch (error) {
+      console.warn('跳过无法核实的打包目录', work, error.message)
+    }
+  }
+  // Always retain this run, including when the system clock has moved backwards.
+  if (!completed.some(item => item.work === currentWork)) return
+  const previous = completed.filter(item => item.work !== currentWork).sort((a, b) => b.time - a.time)
+  for (const { work } of previous.slice(1)) removeBuildDirectory(buildRoot, work, 'snapshot')
+}
+
+function removeBuildDirectory(buildRoot, work, relative) {
+  const directory = inside(work, path.join(work, relative))
+  try {
+    requireUnlinkedAncestors(buildRoot, directory)
+    if (!exists(directory)) return
+    requireRealDirectory(directory)
+    fs.rmSync(directory, { recursive: true, maxRetries: 3 })
+  } catch (error) {
+    console.warn('打包清理未完成', directory, error.message)
+  }
+}
+
 async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), target = 'dist',
   probe = runningPackageProcesses, prepare = prepareBuild, build = buildRelease, verify = verifyRelease,
   verifyArchive = verifyReleaseArchive, signer = buildSigner } = {}) {
@@ -396,6 +438,11 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       archives: archive ? [archive] : [],
       buildIds: Object.fromEntries([...stages].map(([kind, stage]) => [kind, stage.identity.buildId])) }
     fs.writeFileSync(path.join(work, 'result.json'), JSON.stringify(result, null, 2))
+    try {
+      cleanSuccessfulBuilds(buildRoot, source, work)
+    } catch (error) {
+      console.warn('发布已完成，清理暂存文件时出错', error.message)
+    }
     console.log(JSON.stringify(result, null, 2))
     return result
   } catch (error) {

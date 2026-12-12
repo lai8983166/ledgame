@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Source Electron main/preload, real embedded backend and isolated copied seed DB.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -12,6 +13,7 @@ const {_electron}=require('playwright');
 const expect=require('@playwright/test').expect.configure({timeout:30000});
 await mkdir(path.join(root,'.build'),{recursive:true});
 const data=await mkdtemp(path.join(root,'.build/feedback23-electron-'));
+cleanOnSuccess(data);
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p}
 const backendPort=await port(),rgbPort=await port();
 const executablePath=path.join(root,'node_modules/electron/dist/electron.exe');
@@ -72,6 +74,7 @@ try{
   app=null;
   for(const mode of ['failure','close-during-startup']){
     const isolated=await mkdtemp(path.join(root,'.build/feedback23-electron-'+mode+'-'));
+    cleanOnSuccess(isolated);
     const selectedPort=mode==='failure'?70000:await port();
     app=await _electron.launch({executablePath,args:[root],env:{...env,LED_USER_DATA_DIR:isolated,LED_PORTABLE_BACKEND_PORT:String(selectedPort),LED_DEBUG_TCP_PORT:String(await port())},timeout:90000});
     await expect.poll(()=>app.windows().some(p=>p.url().includes('/dist/index.html')&&!p.url().includes('window='))).toBe(true);

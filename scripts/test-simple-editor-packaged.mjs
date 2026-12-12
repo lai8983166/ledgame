@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Uses the real packaged renderer/backend, a copied seed DB and simulated hardware only.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -153,5 +154,6 @@ try {
   if(page&&!page.isClosed())await page.screenshot({path:path.join(app.runtime.directory,'final-state.png')}).catch(()=>{});
   await writeFile(path.join(app.runtime.directory,'验证记录.json'),JSON.stringify({passed,errors,isolation:app.runtime.directory},null,2));
   await app.close();
+  cleanOnSuccess(app.runtime.directory);
   console.log('隔离验收目录：'+app.runtime.directory);
 }

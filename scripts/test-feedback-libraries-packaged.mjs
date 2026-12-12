@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Release EXE + backend verification with an isolated user directory, database and media.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -8,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const {_electron,expect}=createRequire(path.join(root,'../ledGame-platform/package.json'))('@playwright/test');
 await mkdir(path.join(root,'.build'),{recursive:true});const data=await mkdtemp(path.join(root,'.build/feedback-libraries-packaged-'));
+cleanOnSuccess(data);
 const media=path.join(data,'test-media');await mkdir(media);
 await writeFile(path.join(media,'preview.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="800"><rect width="200" height="800" fill="#438abb"/></svg>');
 await writeFile(path.join(media,'preview.wav'),Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=','base64'));

@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Real packaged renderer + backend, isolated copied database; no personal data or hardware.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -57,4 +58,5 @@ try {
   if(page&&!page.isClosed())await page.screenshot({path:path.join(app.runtime.directory,'final-state.png')}).catch(()=>{});
   await writeFile(path.join(app.runtime.directory,'验证记录.json'),JSON.stringify({passed,errors,isolation:app.runtime.directory},null,2));
   await app.close();console.log('隔离验收目录：'+app.runtime.directory);
+  cleanOnSuccess(app.runtime.directory);
 }

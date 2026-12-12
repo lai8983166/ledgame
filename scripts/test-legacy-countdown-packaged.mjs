@@ -1,3 +1,4 @@
+import { cleanOnSuccess } from './lib/clean-test-runtime.cjs';
 // Real release EXE and embedded backend, using isolated database/settings/media.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -12,6 +13,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const require=createRequire(path.join(root,'../ledGame-platform/package.json'));
 const {_electron,expect}=require('@playwright/test');
 const data=await mkdtemp(path.join(root,'.build/legacy-countdown-packaged-'));
+cleanOnSuccess(data);
 const media=path.join(data,'media');await mkdir(media);await mkdir(path.join(data,'settings'));
 await writeFile(path.join(data,'settings/application.json'),JSON.stringify({entryMethod:'touch'}));
 const helper=path.join(data,'OpeningHashes.java');
