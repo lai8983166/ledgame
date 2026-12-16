@@ -323,6 +323,12 @@ try{
     await page.getByTestId('rank-colors-next').click();await step('level');assert.equal(await row.isVisible(),false);
     await page.locator('.touch-level-step .touch-wizard-back').click();await step('colors');
     assert.equal(await color(1,'#6932AA').getAttribute('aria-pressed'),'true');await page.getByTestId('rank-colors-next').click();await step('level');
+    await page.evaluate(()=>window.fixture.failConfirm='400: INVALID_GAME_SELECTION: internal detail');
+    await page.getByTestId('game-start').click();
+    await page.getByTestId('game-error').waitFor({timeout:10000});
+    await step('level');
+    assert.doesNotMatch(await page.getByTestId('game-error').innerText(),/INVALID_GAME_SELECTION|internal detail/);
+    assert.equal(await page.getByTestId('touch-hardware-notice').count(),0);
     await page.getByTestId('game-level-2').click();await page.evaluate(()=>Object.assign(window.fixture,{confirmDelay:300,failConfirm:'503: ELC408_NO_CONTROLLERS: SEARCH_NO_CONTROLLERS: no controller discovered'}));
     const waiting=page.getByTestId('touch-game-waiting');
     await page.getByTestId('game-start').click();await waiting.getByRole('heading',{name:'游戏进行中，请等待...'}).waitFor({timeout:10000});
@@ -335,10 +341,18 @@ try{
     await page.getByTestId('touch-retry-waiting-game').click();await page.getByTestId('touch-hardware-notice').waitFor({timeout:10000});
     await page.getByTestId('touch-hardware-notice').waitFor({state:'detached',timeout:4000});
     assert.equal(await waiting.isVisible(),true);
-    await page.evaluate(()=>Object.assign(window.fixture,{confirmDelay:0,failConfirm:'503: ELC408_RUNTIME_DISABLED: disabled'}));await page.getByTestId('touch-retry-waiting-game').click();
-    await page.getByTestId('game-error').filter({hasText:'ELC408_RUNTIME_DISABLED'}).waitFor({timeout:10000});await step('level');
-    assert.equal(await page.getByTestId('touch-hardware-notice').count(),0);
-    await page.evaluate(()=>window.fixture.failConfirm=null);await page.getByTestId('game-start').click();await page.locator('.touch-shell[data-state="RUNNING"]').waitFor({timeout:10000});
+    for (const code of ['ELC408_RUNTIME_DISABLED','ELC408_NETWORK_INTERFACE_UNAVAILABLE','ELC408_UDP_BIND_FAILED',
+      'ELC408_CONTROLLER_MODEL_MISMATCH','ELC408_CONTROLLER_COUNT_MISMATCH','ELC408_GAME_WIRING_LOAD_FAILED',
+      'ELC408_FRAME_SIZE_MISMATCH','ELC408_PREPARATION_FAILED','ELC408_FFF0_FAILED','SEARCH_NO_CONTROLLERS']) {
+      await page.evaluate(code=>Object.assign(window.fixture,{confirmDelay:0,failConfirm:'503: '+code+': internal detail'}),code);
+      await page.getByTestId('touch-retry-waiting-game').click();
+      await page.getByTestId('touch-hardware-notice').waitFor({timeout:4000});
+      assert.equal(await page.getByTestId('game-error').locator('span').innerText(),'未连接到设备');
+      assert.doesNotMatch(await page.locator('body').innerText(),/ELC408_|SEARCH_NO_CONTROLLERS|internal detail/);
+      await page.getByTestId('touch-hardware-close').click();
+      assert.equal(await waiting.isVisible(),true,code);
+    }
+    await page.evaluate(()=>window.fixture.failConfirm=null);await page.getByTestId('touch-retry-waiting-game').click();await page.locator('.touch-shell[data-state="RUNNING"]').waitFor({timeout:10000});
     assert.equal(await waiting.isVisible(),true);
     assert.equal(await page.evaluate(()=>window.fixture.confirmed.at(-1).options.startLevelIndex),2);
     assert.deepEqual(await page.evaluate(()=>window.fixture.confirmed.at(-1).options.playerColors),['#6932AA','#128944']);

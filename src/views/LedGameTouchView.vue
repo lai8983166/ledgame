@@ -1354,14 +1354,23 @@ async function confirmPreparation() {
       patch: preparationPatch(),
       applyState: applyRuntimeState,
       recover: async (error) => {
-        const missingDevice = /ELC408_NO_CONTROLLERS|SEARCH_NO_CONTROLLERS/.test(String(error?.message || error));
-        const actionError = missingDevice ? t("touch.deviceNotConnected") : localizedOperationError(error);
+        const hardwareFailure = /\b(?:ELC408_[A-Z0-9_]+|SEARCH_NO_CONTROLLERS|SDK_NOT_ENABLED)\b/i
+          .test(String(error?.message || error));
         await refreshState();
-        errorMessage.value = actionError;
-        if (isGamePresentation.value && missingDevice) {
+        if (!isGamePresentation.value) {
+          errorMessage.value = hardwareFailure ? t("touch.deviceNotConnected") : localizedOperationError(error);
+          return;
+        }
+        if (hardwareFailure) {
+          // A refresh may have replaced the session or already reached RUNNING.
+          if (countdownHandoffSession.value !== sessionId) return;
+          errorMessage.value = t("touch.deviceNotConnected");
           waitingForDevice.value = true;
           await showHardwareNotice();
-        } else if (countdownHandoffSession.value === sessionId) {
+          return;
+        }
+        errorMessage.value = t(wristbandErrorMessageKey(error) || "common.operationFailed");
+        if (countdownHandoffSession.value === sessionId) {
           countdownHandoffSession.value = null;
           gamePreparationStep.value = "level";
         }
