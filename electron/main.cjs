@@ -6,6 +6,7 @@ const nodeFs = require('node:fs')
 const fs = require('node:fs/promises')
 const { gameId: normalizeGameRecordId, exportGameRecord, importGameRecord } = require('./game-transfer.cjs')
 const { createLibraryFolder, importMediaFiles, resolveLibraryFolder } = require('./media-library-import.cjs')
+const { createApplicationResourcePaths } = require('./application-resource-paths.cjs')
 const { streamMediaFile } = require('./media-file-response.cjs')
 const { app, BrowserWindow, clipboard, dialog, ipcMain: nativeIpcMain, Menu, nativeImage, protocol, shell, screen } = require('electron')
 const { resolveLaunchOptions, createBackendEnvironment, backendArguments, packagedActivationEnvironment, verifyBackendIntegrity } = require('./backend-protection.cjs')
@@ -320,31 +321,28 @@ async function previewApplicationResources(patch) {
   return settings
 }
 
-function isManagedBrandingPath(filePath, pattern) {
-  if (typeof filePath !== 'string' || !filePath.trim()) return false
-  const resolved = path.resolve(filePath)
-  return path.dirname(resolved) === path.resolve(app.getPath('userData'), 'branding')
-    && pattern.test(path.basename(resolved))
+function isManagedBrandingPath(field, filePath) {
+  return createApplicationResourcePaths(app.getPath('userData')).isManaged(field, filePath)
 }
 
 async function readSecondaryDisplayBackground() {
   const settings = await applicationResources.effective()
   const configuredPath = settings.secondaryDisplayBackgroundPath
-  if (!isManagedBrandingPath(configuredPath, /^secondary-display-background(?:-[a-z0-9-]+)?\.png$/i)) {
+  if (!isManagedBrandingPath('secondaryDisplayBackgroundPath', configuredPath)) {
     return { dataUrl: null }
   }
   try {
     const stat = await fs.stat(configuredPath)
     if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_BACKGROUND_BYTES) return { dataUrl: null }
-    const bytes = await fs.readFile(configuredPath)
-    return { dataUrl: `data:image/png;base64,${bytes.toString('base64')}` }
+    const image = nativeImage.createFromPath(configuredPath)
+    return { dataUrl: image.isEmpty() ? null : image.toDataURL() }
   } catch (_error) {
     return { dataUrl: null }
   }
 }
 
 function isManagedSecondaryIdleMediaPath(filePath) {
-  return isManagedBrandingPath(filePath, /^secondary-idle-media(?:-[a-z0-9-]+)?\.[a-z0-9]+$/i)
+  return isManagedBrandingPath('secondaryIdleMediaPath', filePath)
 }
 
 async function getSecondaryIdleMediaPreview() {
@@ -359,7 +357,7 @@ async function getSecondaryIdleMediaPreview() {
       ? 'image'
       : videoExtensions.has(extension) ? 'video' : null
     if (!mediaType) return { url: null, mediaType: null }
-    return { url: `${idleMediaProtocol}://current?resource=${encodeURIComponent(path.basename(configuredPath))}`, mediaType }
+    return { url: `${idleMediaProtocol}://current?resource=${encodeURIComponent(path.relative(app.getPath('userData'), configuredPath))}`, mediaType }
   } catch (_error) {
     return { url: null, mediaType: null }
   }

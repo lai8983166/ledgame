@@ -63,6 +63,13 @@ function resetDraft() {
   drawPreview();
 }
 
+function clearLayout() {
+  for (const { formKey } of PIXEL_LIGHT_WALLS) draft.value.form[formKey] = 0;
+  draft.value = normalizePixelLightWiring({ form: draft.value.form });
+  validationErrors.value = [];
+  preview.value = buildPixelLightPreview(draft.value, props.gridWidth, props.gridHeight);
+}
+
 function drawPreview() {
   const errors = validatePixelLightWiring(draft.value, {
     controllerCount: Math.max(1, Number(props.controllerCount) || 1),
@@ -389,7 +396,7 @@ onBeforeUnmount(() => {
       <p v-if="error" class="pixel-layout-error">{{ error }}</p>
 
       <footer class="pixel-layout-actions">
-        <button class="soft-button" type="button" :disabled="saving" @click="emit('cancel')">{{ t("common.cancel") }}</button>
+        <button class="soft-button" type="button" :disabled="saving" @click="clearLayout">{{ t("touch.clear") }}</button>
         <button class="soft-button" type="button" :disabled="saving" @click="drawPreview">{{ t("pixelLight.draw") }}</button>
         <button class="action-button primary" type="button" :disabled="saving" @click="handleSave">
           {{ t(saving ? "globalConfig.saving" : "common.save") }}

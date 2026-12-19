@@ -45,8 +45,8 @@ test("renderer cannot read the configured touch exit password", () => {
 });
 
 test("application icon field identifies the built-in icon as the default", () => {
-  assert.match(applicationSettingsSource, /draft\.applicationIconPath \|\| t\(["']management\.defaultIcon["']\)/);
-  assert.doesNotMatch(applicationSettingsSource, /draft\.applicationIconPath \|\| t\(["']common\.unavailable["']\)/);
+  assert.match(applicationSettingsSource, /resourceName\(draft\.applicationIconPath\) \|\| t\(["']management\.defaultIcon["']\)/);
+  assert.doesNotMatch(applicationSettingsSource, /resourceName\(draft\.applicationIconPath\) \|\| t\(["']common\.unavailable["']\)/);
 });
 
 test("secondary display background is managed through IPC and rendered below existing content", () => {

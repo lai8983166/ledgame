@@ -209,7 +209,7 @@ try {
     await expect(page.locator('.pixel-layout-fields')).toBeHidden(); await expect(page.locator('.pixel-layout-preview-section')).toBeVisible();
     await expect(page.locator('.pixel-layout-floor-grid line')).toHaveCount(54);
     await expect(page.locator('.pixel-layout-dialog')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await page.locator('.pixel-layout-dialog').getByRole('button', { name: '取消', exact: true }).click(); await button('返回列表').click();
+    await page.locator('.pixel-layout-header button').click(); await button('返回列表').click();
     await expect(card).toBeVisible(); assert.equal(await button('开始游戏').count(), 0);
   });
   await check('Rank 卡片进入同一调试页，编辑器保留触屏显示配置', async () => {

@@ -40,6 +40,10 @@ test('selected resources live in the package, preview stays unsaved, and copied 
       secondaryDisplayBackgroundPath: await installSecondaryDisplayBackground({ ...common, source: sourceBackground }),
       secondaryIdleMediaPath: await installSecondaryIdleMedia({ ...common, source: sourceIdle }),
     };
+    assert.deepEqual(fields.map(field=>path.basename(patch[field])), ['chosen.png','chosen.jpg','chosen.mp4']);
+    const another = await installSecondaryDisplayBackground({ ...common, source: sourceBackground, now: () => 'duplicate' });
+    assert.notEqual(another, patch.secondaryDisplayBackgroundPath);
+    assert.equal(path.basename(another), 'chosen.jpg');
     const session = createApplicationResourcePreview({ settingsStore: storeFor(rootA) });
     await session.update({ navigationTitle: 'Package A' });
     const before = await fs.readFile(settingsFile(rootA));
@@ -53,7 +57,7 @@ test('selected resources live in the package, preview stays unsaved, and copied 
     const savedA = await fs.readFile(settingsFile(rootA));
     const diskA = JSON.parse(savedA);
     for (const field of fields) {
-      assert.equal(diskA[field], `branding/${path.basename(patch[field])}`);
+      assert.equal(diskA[field], path.relative(rootA,patch[field]).split(path.sep).join('/'));
       assert.equal(path.isAbsolute(diskA[field]), false);
     }
 
@@ -63,9 +67,9 @@ test('selected resources live in the package, preview stays unsaved, and copied 
 
     const storeB = storeFor(rootB);
     const restoredB = await storeB.get();
-    const expected = ['selected-icon', 'converted-background', 'selected-idle'];
+    const expected = ['selected-icon', 'selected-background', 'selected-idle'];
     for (const [index, field] of fields.entries()) {
-      assert.equal(restoredB[field], path.join(rootB, 'branding', path.basename(patch[field])));
+      assert.equal(restoredB[field], path.join(rootB, path.relative(rootA, patch[field])));
       assert.equal(await fs.readFile(restoredB[field], 'utf8'), expected[index]);
     }
     await storeB.update({ navigationTitle: 'Package B' });
@@ -76,7 +80,7 @@ test('selected resources live in the package, preview stays unsaved, and copied 
     const movedRoot = path.join(temporary, 'moved-package', 'data');
     await fs.cp(rootB, movedRoot, { recursive: true });
     const moved = await storeFor(movedRoot).get();
-    for (const field of fields) assert.equal(moved[field], path.join(movedRoot, 'branding', path.basename(patch[field])));
+    for (const field of fields) assert.equal(moved[field], path.join(movedRoot, path.relative(rootA, patch[field])));
     assert.equal(await fs.readFile(moved.secondaryIdleMediaPath, 'utf8'), 'changed-in-B');
   } finally {
     await fs.rm(temporary, { recursive: true, force: true });

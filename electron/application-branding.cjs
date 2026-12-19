@@ -35,6 +35,22 @@ function applyApplicationBrand({ app, BrowserWindow, fsSync, settings, splashWin
   return { title, iconAvailable }
 }
 
+async function copyResource(fs, source, userDataPath, folder) {
+  // Selection is a preview until settings are saved. Never overwrite a prior selection.
+  const directory = path.join(userDataPath, 'branding', folder)
+  const target = path.join(directory, path.basename(source))
+  const temporary = path.join(directory, '.copying')
+  await fs.mkdir(directory, { recursive: true })
+  try {
+    await fs.copyFile(source, temporary)
+    await fs.rename(temporary, target)
+    return target
+  } catch (error) {
+    await fs.rm(temporary, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
 async function installApplicationIcon({ fs, nativeImage, source, userDataPath, now = resourceFileId }) {
   const extension = path.extname(source || '').toLowerCase()
   if (!SUPPORTED_ICON_EXTENSIONS.has(extension)) {
@@ -47,18 +63,7 @@ async function installApplicationIcon({ fs, nativeImage, source, userDataPath, n
   const image = nativeImage.createFromPath(source)
   if (!image || image.isEmpty()) throw new Error('无法解析所选应用图标')
 
-  const directory = path.join(userDataPath, 'branding')
-  const target = path.join(directory, `application-icon-${now()}${extension}`)
-  const temporary = `${target}.tmp`
-  await fs.mkdir(directory, { recursive: true })
-  try {
-    await fs.copyFile(source, temporary)
-    await fs.rename(temporary, target)
-    return target
-  } catch (error) {
-    await fs.rm(temporary, { force: true }).catch(() => {})
-    throw error
-  }
+  return copyResource(fs, source, userDataPath, `application-icon-${now()}`)
 }
 
 async function installSecondaryDisplayBackground({ fs, nativeImage, source, userDataPath, now = resourceFileId }) {
@@ -77,18 +82,7 @@ async function installSecondaryDisplayBackground({ fs, nativeImage, source, user
     throw new Error('副屏背景图片处理后超过 20MB')
   }
 
-  const directory = path.join(userDataPath, 'branding')
-  const target = path.join(directory, `secondary-display-background-${now()}.png`)
-  const temporary = `${target}.tmp`
-  await fs.mkdir(directory, { recursive: true })
-  try {
-    await fs.writeFile(temporary, png)
-    await fs.rename(temporary, target)
-    return target
-  } catch (error) {
-    await fs.rm(temporary, { force: true }).catch(() => {})
-    throw error
-  }
+  return copyResource(fs, source, userDataPath, `secondary-display-background-${now()}`)
 }
 
 async function installSecondaryIdleMedia({ fs, nativeImage, source, userDataPath, now = resourceFileId }) {
@@ -105,18 +99,7 @@ async function installSecondaryIdleMedia({ fs, nativeImage, source, userDataPath
     if (!image || image.isEmpty()) throw new Error('无法解析所选副屏待机画面')
   }
 
-  const directory = path.join(userDataPath, 'branding')
-  const target = path.join(directory, `secondary-idle-media-${now()}${extension}`)
-  const temporary = `${target}.tmp`
-  await fs.mkdir(directory, { recursive: true })
-  try {
-    await fs.copyFile(source, temporary)
-    await fs.rename(temporary, target)
-    return target
-  } catch (error) {
-    await fs.rm(temporary, { force: true }).catch(() => {})
-    throw error
-  }
+  return copyResource(fs, source, userDataPath, `secondary-idle-media-${now()}`)
 }
 
 module.exports = {

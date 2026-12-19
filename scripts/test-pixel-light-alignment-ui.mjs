@@ -74,7 +74,11 @@ try{
   await page.evaluate(layout=>window.mountComponent('PixelLightLayoutDialog',{layout,gridWidth:16,gridHeight:36}),saved);
   await button('绘制').click();
   await expect(fields().nth(0)).toHaveValue('1,0');
-  await fields().nth(0).fill('1,1');await button('取消').click();
+  await fields().nth(0).fill('1,1');await button('清空').click();
+  await expect(fields()).toHaveCount(0);
+  await expect(page.locator('.pixel-layout-wall-counts input')).toHaveCount(4);
+  assert.deepEqual(await page.locator('.pixel-layout-wall-counts input').evaluateAll(xs=>xs.map(x=>x.value)),['0','0','0','0']);
+  await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>window.componentEvents.filter(e=>e[0]==='save').length),0);
   passed.push('保存仍使用原align字符串，重开保留，取消不提交');
   assert.deepEqual(errors,[]);

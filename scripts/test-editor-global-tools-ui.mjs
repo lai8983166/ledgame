@@ -41,6 +41,20 @@ async function assertHeadingIcons(expectedCount){
 }
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });await page.waitForFunction(()=>window.mountComponent,null,{timeout:120000});await mount('SimpleGameEditorView');
+  await check('符号灯保存到草稿后顶部提示，配置及布线同字号', async()=>{
+    await button('符号灯布局').click();
+    await page.locator('.pixel-layout-actions .primary').click();
+    await page.locator('.editor-save-toast').filter({hasText:'保存成功'}).waitFor({timeout:4000});
+    const size=async selector=>page.locator(selector).first().evaluate(node=>getComputedStyle(node).fontSize);
+    await tab('global').click();
+    for(const selector of ['.global-config-label','.global-config-field input','.global-config-field button'])
+      assert.equal(await size(selector),'16.9px',selector);
+    await tab('wiring').click();
+    await page.locator('.elc408-wiring-controls').waitFor();
+    for(const selector of ['.elc408-wiring-controls label','.elc408-wiring-controls input','.elc408-wiring-controls button','.elc408-channel-list li'])
+      assert.equal(await size(selector),'16.9px',selector);
+    await mount('SimpleGameEditorView');
+  });
   await check('Simple首行共用保存，下方全局配置布线和关卡为同级页面',async()=>{
     await page.waitForFunction(()=>window.getComponentSetup().editorFitReady);
     const row=page.locator('.editor-heading-row').first();
@@ -159,6 +173,23 @@ try {
     await page.evaluate(()=>window.fixture.fail=true);await button('保存').click();await page.locator('.editor-save-dialog').getByText('模拟保存失败').waitFor();await close();assert.equal(await page.locator('.game-wiring-dialog').count(),1);
     await page.evaluate(()=>window.fixture.fail=false);await button('保存').click();await page.locator('.editor-save-toast').waitFor();
     const doc=await page.evaluate(()=>window.fixture.doc);assert.equal(doc.wiringData.width,18);assert.equal(doc.wiringData.height,40);assert.equal(doc.levels.at(-1).frameList[0].matrix.length,1);
+  });
+  await check('多通道清空，统一保存后继续布线从P1开始',async()=>{
+    await tab('wiring').click();
+    const panel=page.locator('.elc408-wiring-panel');
+    await panel.evaluate(node=>{
+      const state=node.__vueParentComponent.setupState;
+      state.document.maxPointsPerChannel=1;
+      state.onAppendRectangle({startX:0,startY:1,endX:3,endY:1});
+      state.onDeleteRectangle({startX:0,startY:0,endX:17,endY:39});
+    });
+    await button('保存').click();
+    await page.waitForFunction(()=>window.fixture.doc.wiringData.lines.flat().length===0);
+    assert.deepEqual(await panel.evaluate(node=>{
+      const state=node.__vueParentComponent.setupState;
+      state.onAppendPoint({x:3,y:2});
+      return JSON.parse(JSON.stringify(state.document.lines));
+    }),[[[3,2]]]);
   });
   await check('布线本地校验失败也弹窗，不发保存请求',async()=>{
     await tab('wiring').click();await page.locator('.elc408-wiring-panel').waitFor();const before=await page.evaluate(()=>window.fixture.calls);

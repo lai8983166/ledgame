@@ -91,15 +91,10 @@ const validationErrors = computed(() => {
 });
 const valid = computed(() => Object.keys(validationErrors.value).length === 0);
 const fieldError = field => validationErrors.value[field] ? t(...validationErrors.value[field]) : '';
-const applicationIconLabel = computed(() => draft.applicationIconPath || t("management.defaultIcon"));
-const secondaryBackgroundLabel = computed(() => {
-  if (!draft.secondaryDisplayBackgroundPath) return t("management.defaultBackground");
-  return String(draft.secondaryDisplayBackgroundPath).split(/[\\/]/).pop();
-});
-const secondaryIdleMediaLabel = computed(() => {
-  if (!draft.secondaryIdleMediaPath) return t("applicationSettings.defaultSecondaryIdleMedia");
-  return String(draft.secondaryIdleMediaPath).split(/[\\/]/).pop();
-});
+const resourceName = value => value?.split(/[\\/]/).pop();
+const applicationIconLabel = computed(() => resourceName(draft.applicationIconPath) || t("management.defaultIcon"));
+const secondaryBackgroundLabel = computed(() => resourceName(draft.secondaryDisplayBackgroundPath) || t("management.defaultBackground"));
+const secondaryIdleMediaLabel = computed(() => resourceName(draft.secondaryIdleMediaPath) || t("applicationSettings.defaultSecondaryIdleMedia"));
 
 onMounted(async () => {
   removeSettingsListener = api?.onChanged?.((settings) => applySettings(settings)) || null;

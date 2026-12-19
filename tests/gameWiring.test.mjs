@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameWiringDraft, serializeGameWiring, saveGameWiring, parseWiringFile } from '../src/lib/gameWiring.js';
 
+test('saved empty channels restart at P1 and reopened mappings continue from the last occupied port', () => {
+  const saved = {runtimeEnabled:true, lines:[[],[],[]]};
+  const empty = createGameWiringDraft(saved, 4, 2);
+  assert.deepEqual(serializeGameWiring(empty).lines, [[]]);
+  assert.equal(empty.activeChannelIndex, 0);
+  saved.lines = [[[0,0]], [], [[2,0]], []];
+  assert.equal(createGameWiringDraft(saved, 4, 2).activeChannelIndex, 2);
+});
+
 test('wiring file round trip preserves channel slots and point order; importing never mutates the current draft', () => {
   const current = {...createGameWiringDraft(null, 3, 2), mode:'SINGLE_COL_PRIORITY', maxPointsPerChannel:1,
     lines:[[[2,1],[0,0]],[],[[1,0]]], activeChannelIndex:2};

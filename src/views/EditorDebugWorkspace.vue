@@ -256,6 +256,8 @@ function displayFrame(frame){
   if(value)pixels.value=value;
 }
 onMounted(async()=>{
+  // Opening a display must not delay or prevent hardware preparation.
+  window.secondaryDisplay?.open?.().catch(error=>console.warn('Debug secondary display unavailable',error));
   balanceTimer=setInterval(()=>balanceNow.value=Date.now(),1000);
   removeState=api.onEngineState?.(apply);
   removeFrame=api.onLedFrame?.(displayFrame);

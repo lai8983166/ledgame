@@ -25,23 +25,37 @@ const baseMargin=computed(()=>{
   return Math.max(0,Math.min(44,(size.value.width-12-floor.width*baseScale.value)/2,(size.value.height-12-floor.height*baseScale.value)/2));
 });
 const baseDiameter=markerSize=>Math.min(18,markerSize*baseScale.value,baseMargin.value*.42);
-const lightMargin=computed(()=>{
+const originalMargin=computed(()=>{
   if(props.floorHeightRatio && !board.value)return 0;
   // Reserve two lanes for the largest supported marker on every board.
   const largest=baseDiameter(debugPeripheralMarkerLimit(geometry.value.cellSize));
   return Math.max(baseMargin.value,largest*2/.42);
 });
-const wallGap=computed(()=>lightMargin.value*.2);
-const sceneMargin=computed(()=>lightMargin.value+wallGap.value);
+// Fit the original floor first. On challenge boards reclaim unused perimeter
+// for the 30% enlargement, keeping two separate lanes even on small screens.
+const available=computed(()=>Math.max(0,Math.min(size.value.width,size.value.height)-12));
+const minimumMargin=computed(()=>Math.min(originalMargin.value,28,available.value*.1));
+const fitScale=margin=>{
+  const {floor}=geometry.value;
+  const inset=12+2*margin*1.2;
+  return Math.max(0,Math.min((size.value.width-inset)/floor.width,(size.value.height-inset)/floor.height));
+};
 const scale=computed(()=>{
   if(props.floorHeightRatio && !board.value)return baseScale.value;
-  const {floor}=geometry.value;
-  return Math.max(0,Math.min(baseScale.value,(size.value.width-12-2*sceneMargin.value)/floor.width,
-    (size.value.height-12-2*sceneMargin.value)/floor.height));
+  const original=Math.min(baseScale.value,fitScale(originalMargin.value));
+  return props.floorHeightRatio ? original : Math.min(original*1.3,fitScale(minimumMargin.value));
 });
+const lightMargin=computed(()=>{
+  const {floor}=geometry.value;
+  return Math.max(0,Math.min(originalMargin.value,
+    (size.value.width-12-floor.width*scale.value)/2.4,
+    (size.value.height-12-floor.height*scale.value)/2.4));
+});
+const wallGap=computed(()=>lightMargin.value*.2);
+const sceneMargin=computed(()=>lightMargin.value+wallGap.value);
 const sceneStyle=computed(()=>({width:`${geometry.value.floor.width*scale.value+2*sceneMargin.value}px`,height:`${geometry.value.floor.height*scale.value+2*sceneMargin.value}px`}));
 const floorStyle=computed(()=>({left:`${sceneMargin.value}px`,top:`${sceneMargin.value}px`,width:`${geometry.value.floor.width*scale.value}px`,height:`${geometry.value.floor.height*scale.value}px`}));
-const diameterFor=light=>scale.value>0 ? Math.min(2*baseDiameter(light.markerSize),light.wallSpacing*scale.value*.96) : 0;
+const diameterFor=light=>scale.value>0 ? Math.min(lightMargin.value*.42,2*baseDiameter(light.markerSize),light.wallSpacing*scale.value*.96) : 0;
 const wallFrames=computed(()=>{
   if(!board.value)return [];
   const floor=geometry.value.floor,margin=sceneMargin.value,depth=lightMargin.value;

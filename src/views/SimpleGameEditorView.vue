@@ -1187,6 +1187,7 @@ function savePixelLightLayout(layout) {
   document.value.commonConfig.pixelLightWiring = normalizePixelLightWiring(layout);
   pixelLightLayoutDraft.value = normalizePixelLightWiring(layout);
   pixelLightLayoutOpen.value = false;
+  saveFeedback.value = { id: ++toastSequence, message: t("simple.saveSuccess") };
 }
 
 async function exportCurrentLevelGif() {

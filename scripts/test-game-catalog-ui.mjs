@@ -218,7 +218,11 @@ try {
     await toggle.uncheck(); await button('保存').click();
     const saved = await page.evaluate(() => window.componentEvents.find(event => event[0] === 'save')?.[1]);
     assert.equal(saved.form.open, 0); assert.equal(saved.form.topWallPixelLightNum, 3);
-    await toggle.check(); await count.fill('4'); await count.dispatchEvent('change'); await button('取消').click();
+    await toggle.check(); await count.fill('4'); await count.dispatchEvent('change'); await button('清空').click();
+    await expect(count).toHaveValue('0');
+    await expect(dialog.locator('.pixel-layout-row:not(.pixel-layout-row-header)')).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await close.click();
     assert.equal(await page.evaluate(() => window.componentEvents.filter(event => event[0] === 'save').length), 1);
     await page.evaluate(() => window.mountComponent('GameGlobalConfigDialog', { config: window.fixture.games[0] }));
     await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(255, 255, 255)');

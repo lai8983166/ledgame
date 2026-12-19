@@ -6,9 +6,11 @@ export function createGameWiringDraft(saved, width, height, global) {
   const savedWiring = saved?.runtimeEnabled === true ? saved : null;
   const source = savedWiring ?? (global?.width === width && global?.height === height ? global : null);
   const controlChannel = savedWiring?.controlChannel;
+  const last = source?.lines?.findLastIndex(line => line?.length) ?? -1;
   return {
     ...createWiringDocument({width,height,mode:source?.mode || 'TURN_BACK_ROW_PRIORITY',maxPointsPerChannel:source?.maxPointsPerChannel || 64}),
-    lines: source?.lines?.length ? JSON.parse(JSON.stringify(source.lines)) : [[]],
+    lines: last >= 0 ? JSON.parse(JSON.stringify(source.lines)) : [[]],
+    activeChannelIndex: Math.max(0, last),
     ...(controlChannel === undefined ? {} : { controlChannel }),
   };
 }

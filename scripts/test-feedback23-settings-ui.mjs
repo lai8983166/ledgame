@@ -37,9 +37,9 @@ await page.addInitScript(() => {
     chooseIcon: async () => {
       if (window.fixture.iconMode === 'cancel') return { canceled: true };
       if (window.fixture.iconMode === 'fail') throw new Error('模拟图标失败');
-      return { canceled: false, settings: preview({ applicationIconPath: window.fixture.iconPath || 'isolated-icon.png' }) };
+      return { canceled: false, settings: preview({ applicationIconPath: window.fixture.iconPath || String.raw`C:\data\branding\application-icon-123\isolated-icon.png` }) };
     },
-    chooseSecondaryBackground: async () => ({ canceled: false, settings: preview({ secondaryDisplayBackgroundPath: 'preview-background.png' }) }),
+    chooseSecondaryBackground: async () => ({ canceled: false, settings: preview({ secondaryDisplayBackgroundPath: 'branding/secondary-display-background-456/preview-background.png' }) }),
     chooseSecondaryIdleMedia: async () => ({ canceled: false, settings: preview({ secondaryIdleMediaPath: 'preview-idle.mp4' }) }),
     update: async patch => {
       if (window.fixture.failSave) throw new Error('模拟保存失败');

@@ -59,11 +59,10 @@ test('selecting a new background never replaces the old fixed or previously sele
     await fs.mkdir(path.join(directory, 'branding'));
     const old = path.join(directory, 'branding', 'secondary-display-background.png');
     await fs.writeFile(old, 'old saved background');
-    const source = path.join(directory, 'selected.jpg');await fs.writeFile(source, 'image');
-    let content = 'first';
-    const args = { fs, source, userDataPath: directory, nativeImage: { createFromPath: () => ({ isEmpty: () => false, toPNG: () => Buffer.from(content) }) } };
+    const source = path.join(directory, 'selected.jpg');await fs.writeFile(source, 'first');
+    const args = { fs, source, userDataPath: directory, nativeImage: { createFromPath: () => ({ isEmpty: () => false, toPNG: () => Buffer.from('preview') }) } };
     const first = await installSecondaryDisplayBackground(args);
-    content = 'second';const second = await installSecondaryDisplayBackground(args);
+    await fs.writeFile(source, 'second');const second = await installSecondaryDisplayBackground(args);
     assert.notEqual(first, second);
     assert.equal(await fs.readFile(old, 'utf8'), 'old saved background');
     assert.equal(await fs.readFile(first, 'utf8'), 'first');

@@ -116,11 +116,13 @@ try{
     await page.screenshot({path:path.join(output,'布线导入导出.png')});
   });
   await check('人数下拉：普通游戏旧participants=1仍可2/6人启动，Rank使用配置范围',async()=>{
+    await page.evaluate(()=>{window.displayOpens=0;window.secondaryDisplay={open:async()=>{if(++window.displayOpens===1)throw Error('SECONDARY_DISPLAY_UNAVAILABLE');}};});
     const base=await page.evaluate(()=>window.fixture.simple);
     for(const count of [2,6]){
       await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
       await mount('EditorDebugWorkspace',{game:{...base,participants:1}});
       await page.getByText('娱乐模式',{exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>window.displayOpens),count===2?1:2);
       const select=page.getByTestId('debug-player-count');
       assert.deepEqual(await select.locator('option').allTextContents(),['1','2','3','4','5','6']);
       assert.equal(await page.locator('.debug-workspace-controls input[type=number]').count(),0);
@@ -494,6 +496,12 @@ try{
         await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
         await mount('EditorDebugWorkspace',{game:{...game,commonConfig:{pixelLightWiring},siteSizeWidth:16,siteSizeHeight:36}});await page.waitForTimeout(150);
         const box=await page.locator('.debug-workspace-rgb canvas').boundingBox();boxes.push(box);
+        const host=await page.locator('.debug-light-board').boundingBox();
+        const priorHeight=await page.locator('.debug-light-board').evaluate(el=>{
+          const board=el.__vueParentComponent.setupState;
+          return Math.min(board.baseScale,board.fitScale(board.originalMargin))*board.geometry.floor.height;
+        });
+        assert.ok(Math.abs(box.height-Math.min(priorHeight*1.3,host.height-12-2*28*1.2))<2,JSON.stringify({box,host,priorHeight}));
         assert.equal(await page.locator('.debug-symbol-light').count(),lightCount);
         if(width===1366)await page.screenshot({path:path.join(output,`统一矩阵-${name}.png`)});
       }

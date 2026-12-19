@@ -184,6 +184,17 @@ export function appendRectangle(document, startX, startY, endX, endY) {
 
 // -- Delete operations -------------------------------------------------------
 
+// Only trailing empty channels are disposable. Interior gaps identify physical ports.
+function trimEmptyChannels(document) {
+  let last = document.lines.length - 1;
+  while (last > 0 && !document.lines[last]?.length) last--;
+  return {
+    ...document,
+    lines: document.lines.slice(0, last + 1),
+    activeChannelIndex: Math.min(document.activeChannelIndex ?? 0, last),
+  };
+}
+
 export function deletePoint(document, x, y) {
   const found = findPoint(document, x, y);
   if (!found) {
@@ -195,11 +206,7 @@ export function deletePoint(document, x, y) {
     }
     return line.filter((_, index) => index !== found.pixelIndex);
   });
-  // Empty lines remain as placeholders - do NOT remove them.
-  return {
-    ok: true,
-    document: { ...document, lines },
-  };
+  return { ok: true, document: trimEmptyChannels({ ...document, lines }) };
 }
 
 export function deleteRectangle(document, startX, startY, endX, endY) {
@@ -222,7 +229,7 @@ export function deleteRectangle(document, startX, startY, endX, endY) {
     }
     return line.filter(([px, py]) => !toDelete.includes(`${px}:${py}`));
   });
-  return { ok: true, document: { ...document, lines } };
+  return { ok: true, document: trimEmptyChannels({ ...document, lines }) };
 }
 
 // -- Ordering ---------------------------------------------------------------

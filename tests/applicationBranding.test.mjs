@@ -82,14 +82,14 @@ test("invalid icon copy leaves the previous persisted icon unchanged and cleans 
       now: () => 7,
     }), /copy failed/);
     assert.equal((await store.get()).applicationIconPath, path.resolve(previous));
-    assert.deepEqual(removed, [path.join(directory, "branding", "application-icon-7.png.tmp")]);
+    assert.deepEqual(removed, [path.join(directory, "branding", "application-icon-7", ".copying")]);
     assert.equal(JSON.parse(await readFile(settingsPath, "utf8")).applicationIconPath, path.resolve(previous));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("secondary display backgrounds are converted to a managed PNG", async () => {
+test("secondary display backgrounds keep original names and bytes", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "led-game-background-"));
   const source = path.join(directory, "background.jpg");
   try {
@@ -106,8 +106,8 @@ test("secondary display backgrounds are converted to a managed PNG", async () =>
       userDataPath: directory,
       now: () => 7,
     });
-    assert.equal(target, path.join(directory, "branding", "secondary-display-background-7.png"));
-    assert.deepEqual(await readFile(target), Buffer.from("managed-png"));
+    assert.equal(target, path.join(directory, "branding", "secondary-display-background-7", "background.jpg"));
+    assert.deepEqual(await readFile(target), Buffer.from("image"));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -125,7 +125,7 @@ test("secondary idle media keeps image and video formats for runtime playback", 
       userDataPath: directory,
       now: () => 7,
     });
-    assert.equal(target, path.join(directory, "branding", "secondary-idle-media-7.mp4"));
+    assert.equal(target, path.join(directory, "branding", "secondary-idle-media-7", "standby.mp4"));
     assert.equal(await readFile(target, "utf8"), "video");
   } finally {
     await rm(directory, { recursive: true, force: true });

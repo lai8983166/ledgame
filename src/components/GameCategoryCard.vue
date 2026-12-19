@@ -50,7 +50,9 @@ watch(() => props.category.cover, () => { coverFailed.value = false; });
 </template>
 
 <style scoped>
-.game-category-card-delete { position:absolute; left:12px; bottom:12px; z-index:2; border:1px solid var(--ui-border); border-radius:var(--ui-radius-control); padding:6px 10px; background:var(--ui-elevated); color:var(--ui-text); cursor:pointer; opacity:0; }
+.game-category-card { display:grid; grid-template-rows:minmax(0,1fr) auto; }
+.game-category-card-main { grid-area:1 / 1 / 3 / 2; grid-template-rows:subgrid; }
+.game-category-card-delete { position:absolute; grid-area:1 / 1 / 2 / 2; left:12px; bottom:12px; z-index:2; border:1px solid var(--ui-border); border-radius:var(--ui-radius-control); padding:6px 10px; background:var(--ui-elevated); color:var(--ui-text); cursor:pointer; opacity:0; }
 .game-category-card:hover .game-category-card-delete, .game-category-card:focus-within .game-category-card-delete { opacity:1; }
 @media (hover:none) { .game-category-card-delete { opacity:1; } }
 </style>

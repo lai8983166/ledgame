@@ -84,14 +84,23 @@ test("deletePoint preserves order and renumbers via index", () => {
   assert.deepEqual(doc.lines[0], [[0, 0], [2, 0]]);
 });
 
-test("deleteRectangle preserves empty line placeholder", () => {
+test("clearing all channels restarts at P1 even without reopening", () => {
   let doc = createWiringDocument({ width: 16, height: 32, maxPointsPerChannel: 1 });
   doc = appendPoint(doc, 0, 0).document;
   doc = appendPoint(doc, 1, 0).document;
   doc = deleteRectangle(doc, 0, 0, 1, 0).document;
-  assert.equal(doc.lines.length, 2);
-  assert.deepEqual(doc.lines[0], []);
-  assert.deepEqual(doc.lines[1], []);
+  assert.deepEqual(doc.lines, [[]]);
+  assert.equal(doc.activeChannelIndex, 0);
+  assert.deepEqual(appendPoint(doc, 2, 0).document.lines, [[[2, 0]]]);
+});
+
+test("deleting a tail reuses its number without shifting interior ports", () => {
+  let doc = createWiringDocument({ maxPointsPerChannel: 1 });
+  doc = appendRectangle(doc, 0, 0, 3, 0).document;
+  doc = deletePoint(doc, 1, 0).document;
+  doc = deletePoint(doc, 3, 0).document;
+  assert.equal(doc.activeChannelIndex, 2);
+  assert.deepEqual(appendPoint(doc, 4, 0).document.lines, [[[0,0]], [], [[2,0]], [[4,0]]]);
 });
 
 test("setActiveChannel clamps index", () => {

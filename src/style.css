@@ -4146,6 +4146,24 @@ body:has(.debug-shell) {
 .game-category-card { aspect-ratio:2.2 / 1; }
 .game-category-card-main { height:100%; grid-template-rows:minmax(0,1fr) auto; }
 .game-category-card-cover { height:100%; aspect-ratio:auto; }
+/* Shared type scale for the two game configuration pages (13px × 1.3). */
+:is(.global-config-dialog, .game-wiring-dialog) {
+  --config-body-size: 16.9px;
+  font-size: var(--config-body-size);
+}
+:is(.global-config-dialog, .game-wiring-dialog) :is(.global-config-field, .global-config-label, .global-config-checkbox, .global-config-header p, .global-config-error, .global-config-inline-preview-placeholder, .elc408-wiring-controls, .elc408-wiring-controls label, .elc408-channel-list li, .elc408-channel-details, .elc408-hint, .elc408-success, .elc408-error, button, input, select, textarea) {
+  font-size: var(--config-body-size);
+}
+.global-config-dialog .global-config-field :is(input[type="text"], input[type="number"], select, button),
+.game-wiring-dialog .elc408-wiring-controls :is(label, button, select, input, li, small) {
+  font-size: var(--config-body-size);
+}
+.global-config-dialog .global-config-header h2, .game-wiring-dialog header h2 { font-size: 23.4px; }
+.global-config-dialog .global-config-section h3, .game-wiring-dialog .elc408-wiring-controls legend { font-size: 18.2px; }
+.game-wiring-dialog .elc408-wiring-controls { width: min(350px, 42%); }
+.game-wiring-dialog .elc408-wiring-controls fieldset { min-width: 0; }
+.global-config-dialog .global-config-field { min-width: 0; }
+
 .level-time-limit-input {
   display: flex;
   align-items: center;

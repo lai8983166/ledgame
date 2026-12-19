@@ -114,6 +114,8 @@ try {
     const cover=await page.locator('.game-category-card-cover').first().boundingBox();
     const category=await page.locator('.game-category-card').first().boundingBox();assert.ok(Math.abs(category.width/category.height-2.2)<0.04,'category card ratio 2.2:1');
     const name=await page.locator('.game-category-card-copy').first().boundingBox();
+    const remove=await page.locator('.game-category-card-delete').first().boundingBox();
+    assert.ok(Math.abs(remove.x-cover.x-12)<1 && Math.abs(cover.y+cover.height-remove.y-remove.height-12)<1,'delete stays inside the cover');
     assert.ok(cover.height>0 && name.y>=cover.y+cover.height-1,'category name must be below its cover');
     assert.ok(Math.abs(cover.width-name.width)<1,'cover and name span the same card width');
     assert.equal(await page.locator('.game-category-card-copy small').count(),0);
