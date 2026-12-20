@@ -1,6 +1,7 @@
 <script setup>
 import {computed, ref, onMounted, onBeforeUnmount} from 'vue';
 import {useI18n} from 'vue-i18n';
+import {debugLedGrid} from '../lib/debugLedGeometry.js';
 import DebugLedCanvas from './DebugLedCanvas.vue';
 import {debugPeripheralBoard,debugPeripheralMarkerLimit} from '../lib/debugPeripheralLights.js';
 import {buildPixelLightPreview} from '../lib/pixelLightLayout.js';
@@ -40,14 +41,23 @@ const fitScale=margin=>{
   const inset=12+2*margin*1.2;
   return Math.max(0,Math.min((size.value.width-inset)/floor.width,(size.value.height-inset)/floor.height));
 };
+// Each wall has two lanes, each with 0.8 cells of light and 0.1 cells of clearance.
+const challengeDepth=1.8;
 const scale=computed(()=>{
   if(props.floorHeightRatio && !board.value)return baseScale.value;
   const original=Math.min(baseScale.value,fitScale(originalMargin.value));
-  return props.floorHeightRatio ? original : Math.min(original*1.3,fitScale(minimumMargin.value));
+  if(props.floorHeightRatio)return original;
+  const {floor,cellSize}=geometry.value;
+  const perimeter=2*1.2*challengeDepth*cellSize;
+  const fitLights=Math.min((size.value.width-12)/(floor.width+perimeter),
+    (size.value.height-12)/(floor.height+perimeter));
+  return Math.max(0,Math.min(original*1.3,fitScale(minimumMargin.value),fitLights));
 });
 const lightMargin=computed(()=>{
   const {floor}=geometry.value;
-  return Math.max(0,Math.min(originalMargin.value,
+  const reserved=props.floorHeightRatio ? originalMargin.value
+    : Math.max(originalMargin.value,challengeDepth*geometry.value.cellSize*scale.value);
+  return Math.max(0,Math.min(reserved,
     (size.value.width-12-floor.width*scale.value)/2.4,
     (size.value.height-12-floor.height*scale.value)/2.4));
 });
@@ -55,7 +65,15 @@ const wallGap=computed(()=>lightMargin.value*.2);
 const sceneMargin=computed(()=>lightMargin.value+wallGap.value);
 const sceneStyle=computed(()=>({width:`${geometry.value.floor.width*scale.value+2*sceneMargin.value}px`,height:`${geometry.value.floor.height*scale.value+2*sceneMargin.value}px`}));
 const floorStyle=computed(()=>({left:`${sceneMargin.value}px`,top:`${sceneMargin.value}px`,width:`${geometry.value.floor.width*scale.value}px`,height:`${geometry.value.floor.height*scale.value}px`}));
-const diameterFor=light=>scale.value>0 ? Math.min(lightMargin.value*.42,2*baseDiameter(light.markerSize),light.wallSpacing*scale.value*.96) : 0;
+const challengeDiameter=computed(()=>debugLedGrid(1,1,geometry.value.cellSize*scale.value).cellSize*.8);
+const diameterFor=light=>{
+  if(scale.value<=0)return 0;
+  const diameter=props.floorHeightRatio
+    ? Math.min(lightMargin.value*.42,2*baseDiameter(light.markerSize))
+    : challengeDiameter.value;
+  // A wall can contain more lights than there are floor cells.
+  return Math.min(diameter,light.wallSpacing*scale.value*.96);
+};
 const wallFrames=computed(()=>{
   if(!board.value)return [];
   const floor=geometry.value.floor,margin=sceneMargin.value,depth=lightMargin.value;

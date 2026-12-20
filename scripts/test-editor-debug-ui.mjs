@@ -440,20 +440,26 @@ try{
       game.siteSizeWidth=columns;game.siteSizeHeight=rows;
       game.commonConfig={pixelLightWiring:{form:{open:1,order:1,topWallPixelLightNum:countX,bottomWallPixelLightNum:countX,rightWallPixelLightNum:countY,leftWallPixelLightNum:countY}}};
       await page.evaluate(game=>window.mountComponent('EditorDebugWorkspace',{game},{applicationShell:true}),game);
+      await button('开始游戏').click();
+      await page.evaluate(async({countX,countY})=>window.fixture.update({...(await window.ledGame.gameState()).data,peripheralLights:{enabled:true,order:1,selectedRow:'0|0',lights:[countX,countY,countX,countY].flatMap((count,wall)=>Array.from({length:count},(_,index)=>({wall,index,sequenceIndex:[0,countX,countX+countY,2*countX+countY][wall]+index,phase:'BLUE',remaining:99})))}}),{countX,countY});
       for(const [width,height] of [[1366,768],[1920,1080],[1280,600]]){
         await page.setViewportSize({width,height});await page.waitForTimeout(100);
+        const floor=await page.locator('.debug-light-floor').boundingBox();
+        const pitch=floor.width/columns;
+        const target=(pitch-Math.min(1,pitch/4))*.8;
         for(const kind of ['symbol','circle'])for(const wall of [0,1,2,3]){
           const boxes=await page.locator(`.debug-${kind}-light[data-wall="${wall}"]`).evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
           assert.equal(boxes.length,wall%2===0?countX:countY);
           for(let i=0;i<boxes.length;i++){
-            const a=boxes[i];assert.ok(a.width<=18.1 && a.width>0 && Math.abs(a.width-a.height)<.1);
+            const a=boxes[i];
+            const spacing=pitch*((wall%2?rows:columns)+1)/(boxes.length+1);
+            assert.ok(Math.abs(a.width-Math.min(target,spacing*.96))<.1 && a.width>0 && Math.abs(a.width-a.height)<.1,JSON.stringify({a,target,spacing}));
+            assert.ok(a.x>=0 && a.y>=0 && a.x+a.width<=width && a.y+a.height<=height);
             if(i){const b=boxes[i-1];assert.ok(wall%2===0?Math.abs(a.x-b.x)>(a.width+b.width)/2:Math.abs(a.y-b.y)>(a.height+b.height)/2,JSON.stringify({columns,rows,countX,countY,width,height,kind,wall,i,a,b}));}
           }
         }
         await page.screenshot({path:path.join(output,`dense-lights-${columns}x${rows}-${width}.png`)});
       }
-      await button('开始游戏').click();
-      await page.evaluate(async({countX,countY})=>window.fixture.update({...(await window.ledGame.gameState()).data,peripheralLights:{enabled:true,order:1,selectedRow:'0|0',lights:[countX,countY,countX,countY].flatMap((count,wall)=>Array.from({length:count},(_,index)=>({wall,index,sequenceIndex:[0,countX,countX+countY,2*countX+countY][wall]+index,phase:'BLUE',remaining:99})))}}),{countX,countY});
       await page.locator('.debug-circle-light[data-wall="0"][data-index="1"]').click();
       assert.equal((await page.evaluate(()=>window.fixture.requests)).at(-1)[1].circleIndex,1);
       await button('退出调试，返回编辑').click();
@@ -501,7 +507,7 @@ try{
           const board=el.__vueParentComponent.setupState;
           return Math.min(board.baseScale,board.fitScale(board.originalMargin))*board.geometry.floor.height;
         });
-        assert.ok(Math.abs(box.height-Math.min(priorHeight*1.3,host.height-12-2*28*1.2))<2,JSON.stringify({box,host,priorHeight}));
+        assert.ok(Math.abs(box.height-Math.min(priorHeight*1.3,host.height-12-2*28*1.2,(host.height-12)*36/(36+2*1.8*1.2)))<2,JSON.stringify({box,host,priorHeight}));
         assert.equal(await page.locator('.debug-symbol-light').count(),lightCount);
         if(width===1366)await page.screenshot({path:path.join(output,`统一矩阵-${name}.png`)});
       }
