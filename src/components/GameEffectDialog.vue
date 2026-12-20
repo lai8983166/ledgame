@@ -452,15 +452,15 @@ onBeforeUnmount(() => {
   color: var(--ui-text);
 }
 
-.game-effect-header h2 { font-size: 20px; }
+.game-effect-header h2 { font-size: var(--config-title-size); }
 .game-effect-header p,
 .game-effect-grid-size,
-.game-effect-help { color: var(--ui-muted); font-size: 12px; }
+.game-effect-help { color: var(--ui-muted); font-size: var(--config-body-size); }
 
 .game-effect-header .game-effect-target { color: var(--ui-accent); font-weight: 700; }
 
 .game-effect-preview-meta { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 12px; min-width:0; }
-.game-effect-generated-count { color:var(--ui-accent); font-size:12px; font-weight:700; }
+.game-effect-generated-count { color:var(--ui-accent); font-size: var(--config-body-size); font-weight:700; }
 
 .game-effect-body {
   display: grid;
@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 5px;
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--config-body-size);
   font-weight: 700;
 }
 
@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
 .game-effect-color-fieldset legend {
   padding: 0;
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--config-body-size);
   font-weight: 700;
 }
 
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
 .game-effect-field-error,
 .game-effect-validation-summary {
   color: var(--ui-error);
-  font-size: 12px;
+  font-size: var(--config-body-size);
   font-weight: 600;
 }
 

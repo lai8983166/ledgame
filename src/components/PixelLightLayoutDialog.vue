@@ -448,16 +448,16 @@ onBeforeUnmount(() => {
   color: var(--ui-text);
 }
 
-.pixel-layout-header h2 { font-size: 19px; }
+.pixel-layout-header h2 { font-size: var(--config-title-size); }
 .pixel-layout-section-head h3,
-.pixel-layout-rows-head h3 { font-size: 14px; }
+.pixel-layout-rows-head h3 { font-size: var(--config-section-size); }
 .pixel-layout-header p,
 .pixel-layout-rows-head p,
 .pixel-layout-hint,
 .pixel-layout-preview-note {
   margin: 4px 0 0;
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: var(--config-body-size);
 }
 
 .pixel-layout-body {
@@ -483,7 +483,7 @@ onBeforeUnmount(() => {
 .pixel-layout-fields,
 .pixel-layout-wall-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .pixel-layout-fields label,
-.pixel-layout-wall-counts label { display: grid; gap: 5px; color: var(--ui-text-secondary); font-size: 12px; font-weight: 650; }
+.pixel-layout-wall-counts label { display: grid; gap: 5px; color: var(--ui-text-secondary); font-size: var(--config-body-size); font-weight: 650; }
 .pixel-layout-fields .pixel-layout-force-align {
   display: flex;
   grid-column: 1 / -1;
@@ -502,25 +502,26 @@ onBeforeUnmount(() => {
   color: var(--ui-text-secondary);
   padding: 0 9px;
 }
+.pixel-layout-fields select, .pixel-layout-align-field input { width: 100%; min-width: 0; }
 .pixel-layout-wall-counts input { width: 94px; }
-.pixel-layout-toggle { display: flex; align-items: center; gap: 7px; color: var(--ui-text-secondary); font-size: 12px; font-weight: 650; }
+.pixel-layout-toggle { display: flex; align-items: center; gap: 7px; color: var(--ui-text-secondary); font-size: var(--config-body-size); font-weight: 650; }
 .pixel-layout-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--ui-accent); }
 .pixel-layout-force-align span { line-height: 34px; }
 .pixel-layout-wall-head { margin-top: 18px; }
 .pixel-layout-rows-head { margin-top: 18px; align-items: flex-start; }
-.pixel-layout-rows-head p { max-width: 260px; text-align: right; }
+.pixel-layout-rows-head p { max-width: min(360px, 70%); text-align: right; }
 .pixel-layout-rows { margin-top: 8px; border: 1px solid var(--ui-border); border-radius: 10px; overflow: auto; background: var(--ui-surface); }
-.pixel-layout-row { display: grid; grid-template-columns: 58px minmax(70px, 1fr) 62px minmax(110px, 1.5fr); align-items: center; gap: 8px; min-height: 40px; padding: 5px 9px; border-bottom: 1px solid var(--ui-border); color: var(--ui-text-secondary); font-size: 12px; }
+.pixel-layout-row { display: grid; grid-template-columns: 58px minmax(70px, 1fr) 62px minmax(110px, 1.5fr); align-items: center; gap: 8px; min-height: 40px; padding: 5px 9px; border-bottom: 1px solid var(--ui-border); color: var(--ui-text-secondary); font-size: var(--config-body-size); }
 .pixel-layout-row:last-child { border-bottom: 0; }
 .pixel-layout-row-header { min-height: 32px; background: var(--ui-surface); font-weight: 700; }
 .pixel-layout-row input[type="radio"] { justify-self: center; accent-color: var(--ui-accent); }
 .pixel-layout-row input[type="text"].invalid { border-color: var(--ui-error-border); background: var(--ui-error-bg); }
 .pixel-layout-align-field { display: grid; gap: 3px; min-width: 0; }
-.pixel-layout-row-error { color: var(--ui-error); font-size: 11px; line-height: 1.25; }
-.pixel-layout-empty { margin: 0; padding: 18px; color: var(--ui-muted); text-align: center; font-size: 12px; }
+.pixel-layout-row-error { color: var(--ui-error); font-size: var(--config-body-size); line-height: 1.25; }
+.pixel-layout-empty { margin: 0; padding: 18px; color: var(--ui-muted); text-align: center; font-size: var(--config-body-size); }
 .pixel-layout-preview-wrap { min-height: 0; display: grid; place-items: center; padding: 12px; overflow: auto; border-radius: 10px; background: #0a121a; }
 .pixel-layout-preview { display: block; width: 100%; height: 100%; min-height: 360px; }
-.pixel-layout-error { margin: 0; color: var(--ui-error); font-size: 12px; }
+.pixel-layout-error { margin: 0; color: var(--ui-error); font-size: var(--config-body-size); }
 .pixel-layout-actions { justify-content: flex-end; }
 
 @media (max-width: 900px) {

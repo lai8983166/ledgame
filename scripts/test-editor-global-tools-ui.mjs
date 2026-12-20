@@ -26,6 +26,14 @@ await page.addInitScript(()=>{
   window.mediaLibrary={list:async()=>({items:[{kind:'file',name:'intro.gif',relativePath:'intro.gif',mediaType:'image'},{kind:'file',name:'voice.mp3',relativePath:'voice.mp3',mediaType:'audio'},{kind:'file',name:'intro.mp4',relativePath:'intro.mp4',mediaType:'video'}]}),getPreviewUrl:async path=>({url:'',mediaType:path.endsWith('.mp4')?'video':path.endsWith('.mp3')?'audio':'image'})};
 });
 const mount=async name=>{await page.evaluate(name=>window.mountComponent(name,{gameId:7}),name);await page.waitForFunction(()=>Boolean(window.getComponentSetup()?.document));};
+async function assertConfigFonts(body,section,title){
+  for(const [selectors,expected] of [[body,'16.9px'],[section,'18.2px'],[title,'23.4px']]){
+    for(const selector of selectors || []){
+      const sizes=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).fontSize));
+      assert.deepEqual([...new Set(sizes)],[expected],selector);
+    }
+  }
+}
 const button=name=>page.getByRole('button',{name,exact:true});
 const tab=name=>name==='levels'?page.locator('.level-sequence-row .sequence-pill').first():page.locator('[data-editor-page='+name+']');
 const close=async()=>{await page.locator('.editor-save-dialog button').click();await page.locator('.editor-save-dialog').waitFor({state:'hidden'});};
@@ -42,7 +50,16 @@ async function assertHeadingIcons(expectedCount){
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/ui/catalog-library-harness.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });await page.waitForFunction(()=>window.mountComponent,null,{timeout:120000});await mount('SimpleGameEditorView');
   await check('符号灯保存到草稿后顶部提示，配置及布线同字号', async()=>{
+    await assertConfigFonts(['.editor-left label','.editor-left input','.editor-left select','.editor-level-media-field textarea','.matrix-inline-fields span','.matrix-inline-fields input','.repeat-copy-button','.level-tab .sequence-pill',
+      '.side-panel-heading p','.object-panel-head p','.editor-level-media .media-resource-name','.sequence-head p','.matrix-status-actions .soft-button'],['.level-limit-fields h3','.sequence-head h2']);
     await button('符号灯布局').click();
+    await assertConfigFonts(['.pixel-layout-toggle','.pixel-layout-fields select','.pixel-layout-row-header','.pixel-layout-hint','.pixel-layout-actions button'],['.pixel-layout-dialog h3'],['.pixel-layout-header h2']);
+    await page.locator('.pixel-layout-toggle input').first().check();
+    await page.locator('.pixel-layout-wall-counts input').first().fill('2');
+    await page.locator('.pixel-layout-wall-counts input').first().blur();
+    await assertConfigFonts(['.pixel-layout-align-field input','.pixel-layout-row span']);
+    await page.screenshot({path:path.join(output,'符号灯字号.png')});
+    await page.locator('.pixel-layout-toggle input').first().uncheck();
     await page.locator('.pixel-layout-actions .primary').click();
     await page.locator('.editor-save-toast').filter({hasText:'保存成功'}).waitFor({timeout:4000});
     const size=async selector=>page.locator(selector).first().evaluate(node=>getComputedStyle(node).fontSize);
@@ -277,6 +294,8 @@ try {
   });
   await check('特效前后插入选项、旧合并配置迁移显示及自动预览无需重绘',async()=>{
     await page.evaluate(()=>window.mountComponent('GameEffectDialog',{effect:{mode:'merge',color:0,startX:1,startY:1,endX:2,endY:2,width:1,height:1,step:1},gridWidth:4,gridHeight:4,spirits:[]}));
+    await assertConfigFonts(['.game-effect-form label','.game-effect-form input','.game-effect-form legend','.game-effect-form select','.game-effect-target','.game-effect-actions button'],['.game-effect-dialog h3'],['.game-effect-header h2']);
+    await page.screenshot({path:path.join(output,'特效字号.png')});
     assert.equal(await page.locator('option[value=merge]').count(),0);assert.equal(await page.locator('select').first().inputValue(),'after');assert.equal(await button('重新绘制').count(),0);
     const before=await page.evaluate(()=>window.getComponentSetup().previewFrames.length);
     await page.locator('.game-effect-fields label').count();
@@ -293,6 +312,7 @@ try {
     await page.evaluate(()=>{Object.assign(window.fixture.doc,{name:'internal',displayName:'展示名称',type:'rank',minPlayers:1,maxPlayers:2,palette:['#00D9FF','#FF3CAC']});window.fixture.doc.levels=[{label:'Type 1',type:1,rewardPoints:0,durationSeconds:60,bounds:{minX:0,minY:0,maxX:17,maxY:39},targetsPerPlayerMin:3,targetsPerPlayerMax:4,bombMin:0,bombMax:1,bombWarningDelaySeconds:3,bombWarningDurationSeconds:1,refreshSeconds:6,earlyRefresh:true,startGif:'old.gif',gameplayIntro:'old-voice.mp3',backgroundVoice:'old-bg.mp3'}];});
     await mount('RankGameEditorView');assert.equal(await page.locator('.sequence-pill.active').innerText(),'Ranking');
     await assertHeadingIcons(3);
+    await assertConfigFonts(['.rank-config-editor label','.rank-config-editor input','.rank-config-editor select','.rank-config-editor textarea','.rank-media-control button','.rank-level-tab .sequence-pill']);
     assert.deepEqual((await page.locator('.rank-config-editor>label>span').allTextContents()).slice(0,10),['关卡名','玩法介绍','本关获胜积分','时间限制（秒）','游戏说明','语音说明','关卡背景音乐','X 范围','Y 范围','类型']);
     assert.equal(await page.locator('.rank-actions button').count(),3);for(const name of ['导入 JSON','导出 JSON','内部名称','显示名称'])assert.equal(await page.getByText(name,{exact:true}).count(),0);
     await page.locator('[data-rank-field="level.rewardPoints"]').fill('55');

@@ -1957,8 +1957,8 @@ html.editor-saving * {
   padding: 3px 10px;
 }
 
-.frame-sequence-header .sequence-head h2 { font-size: 14px; line-height: 18px; }
-.frame-sequence-header .sequence-head p { font-size: 11px; line-height: 18px; }
+.frame-sequence-header .sequence-head h2 { font-size: var(--config-section-size); line-height: 1.25; }
+.frame-sequence-header .sequence-head p { font-size: var(--config-body-size); line-height: 1.25; }
 .frame-sequence-header .frame-progress-track { height: 8px; margin-top: 4px; margin-bottom: 6px; }
 .frame-sequence-header .frame-tick-row {
   container-type: inline-size;
@@ -1990,8 +1990,8 @@ html.editor-saving * {
 }
 .frame-sequence-header .frame-tick-row .frame-tick .frame-tick-label {
   top: 6px;
-  font-size: min(11px, calc(100cqw / var(--frame-label-density)));
-  line-height: 14px;
+  font-size: min(var(--config-body-size), calc(100cqw / var(--frame-label-density)));
+  line-height: 16px;
 }
 .frame-sequence-header .frame-tick-row .frame-tick:first-child .frame-tick-label { left: 0; transform: translateX(-50%); }
 .frame-sequence-header .frame-tick-row .frame-tick:last-child:not(:first-child) .frame-tick-label { right: 0; transform: translateX(50%); }
@@ -4146,8 +4146,11 @@ body:has(.debug-shell) {
 .game-category-card { aspect-ratio:2.2 / 1; }
 .game-category-card-main { height:100%; grid-template-rows:minmax(0,1fr) auto; }
 .game-category-card-cover { height:100%; aspect-ratio:auto; }
-/* Shared type scale for the two game configuration pages (13px × 1.3). */
-:is(.global-config-dialog, .game-wiring-dialog) {
+/* Shared configuration type scale, including standalone editor dialogs. */
+:is(.global-config-dialog, .game-wiring-dialog, .pixel-layout-dialog, .game-effect-dialog,
+    .editor-level-page, .level-sequence-row, .rank-config-editor) {
+  --config-title-size: 23.4px;
+  --config-section-size: 18.2px;
   --config-body-size: 16.9px;
   font-size: var(--config-body-size);
 }
@@ -4158,8 +4161,26 @@ body:has(.debug-shell) {
 .game-wiring-dialog .elc408-wiring-controls :is(label, button, select, input, li, small) {
   font-size: var(--config-body-size);
 }
-.global-config-dialog .global-config-header h2, .game-wiring-dialog header h2 { font-size: 23.4px; }
-.global-config-dialog .global-config-section h3, .game-wiring-dialog .elc408-wiring-controls legend { font-size: 18.2px; }
+.global-config-dialog .global-config-header h2, .game-wiring-dialog header h2 { font-size: var(--config-title-size); }
+.global-config-dialog .global-config-section h3, .game-wiring-dialog .elc408-wiring-controls legend,
+.editor-level-page :is(.level-limit-fields h3, .editor-panel h2, .matrix-status-title strong, .sprite-preview-heading strong),
+.game-effect-dialog .game-effect-section-head h3 { font-size: var(--config-section-size); }
+
+:is(.pixel-layout-dialog, .game-effect-dialog, .rank-config-editor) :is(input, select, textarea, button:not(.inline-symbol-button), .field-error),
+.level-sequence-row .sequence-pill,
+.editor-level-page :is(.editor-panel label, .editor-panel input, .editor-panel select, .editor-panel textarea,
+  .field-error, .matrix-status-main span, .repeat-copy-button, .matrix-status-actions .soft-button,
+  .matrix-status-actions .selection-count, .side-panel-heading p, .object-panel-head p, .editor-level-media .media-resource-name,
+  .object-main strong, .object-main small, .sprite-preview-heading small, .sprite-preview-empty, .sequence-pill) {
+  font-size: var(--config-body-size);
+}
+.editor-level-page .editor-level-media svg.media-resource-icon { top: 34%; }
+.editor-level-page .editor-left { grid-template-columns: minmax(0, 1fr); }
+.editor-level-page .two-column-fields input { padding-inline: 6px; }
+.editor-level-page .matrix-inline-fields input { width: 100%; }
+.editor-level-page .matrix-repeat-field { width: auto; flex-shrink: 0; }
+.editor-level-page .repeat-times-control { grid-template-columns: 72px auto; }
+
 .game-wiring-dialog .elc408-wiring-controls { width: min(350px, 42%); }
 .game-wiring-dialog .elc408-wiring-controls fieldset { min-width: 0; }
 .global-config-dialog .global-config-field { min-width: 0; }
