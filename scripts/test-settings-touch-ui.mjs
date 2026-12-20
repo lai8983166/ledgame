@@ -82,6 +82,19 @@ try {
       assert.equal(await section.evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     }
     const host = page.locator('.application-settings-connection input[type=text]').last();
+    const save = page.locator('.application-settings-save');
+    const testConnection = page.getByRole('button', { name: '测试连接', exact: true });
+    for (const value of ['192.168.1. 10', '999.999.999.999', '127.0.0.1:8090', 'localhost']) {
+      await host.fill(value);
+      assert.equal(await host.getAttribute('aria-invalid'), 'true');
+      assert.ok(await save.isDisabled() && await testConnection.isDisabled());
+      assert.equal(await page.evaluate(() => window.fixture.settings.memberPlatformHost), '127.0.0.1');
+    }
+    await host.fill('127.0.0.1');
+    assert.ok(await save.isEnabled() && await testConnection.isEnabled());
+    await save.click();
+    await page.waitForFunction(() => !window.getComponentSetup().dirty);
+    assert.ok(await save.isDisabled());
     await host.fill('192.168.50.10');
     await page.getByRole('button', { name: '测试连接', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.fixture.testAddress), { memberPlatformHost: '192.168.50.10', memberPlatformPort: 18090 });

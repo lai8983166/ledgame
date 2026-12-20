@@ -29,6 +29,7 @@ const {
 } = require('./language-settings.cjs')
 const {
   createApplicationSettingsStore,
+  memberPlatformRuntimeHost,
 } = require('./application-settings.cjs')
 const {
   MAX_BACKGROUND_BYTES,
@@ -141,6 +142,10 @@ const languagePreferences = createLanguagePreferenceStore({
 const applicationSettings = createApplicationSettingsStore({
   fs,
   settingsPath: path.join(app.getPath('userData'), 'settings', 'application.json'),
+  configureMemberPlatform: (host, port) => backendRequest('/api/member-platform/connection', {
+    method: 'PUT',
+    body: JSON.stringify({ host, port }),
+  }),
   resourceRoot: app.getPath('userData'),
 })
 
@@ -296,18 +301,6 @@ function broadcastApplicationSettings(settings) {
 async function updateApplicationSettings(patch) {
   const settings = await applicationResources.update(patch)
   currentEntryMethod = settings.entryMethod
-  if (
-    'memberPlatformHost' in (patch || {})
-    || 'memberPlatformPort' in (patch || {})
-  ) {
-    await backendRequest('/api/member-platform/connection', {
-      method: 'PUT',
-      body: JSON.stringify({
-        host: settings.memberPlatformHost,
-        port: settings.memberPlatformPort,
-      }),
-    })
-  }
   broadcastApplicationSettings(settings)
   applyApplicationBrand(await applicationResources.effective())
   await broadcastSecondaryDisplayStatus()
@@ -1381,7 +1374,7 @@ async function startEmbeddedBackend() {
       LED_ACTIVATION_LEGACY_DIRECTORIES: JSON.stringify(activationStorage.legacyDirectories),
       ...activationBuildEnvironment,
       LED_BRIDGE_ENABLED: process.env.LED_BRIDGE_ENABLED || 'false',
-      MEMBER_PLATFORM_BASE_URL: `http://${savedApplicationSettings.memberPlatformHost}:${savedApplicationSettings.memberPlatformPort}`,
+      MEMBER_PLATFORM_BASE_URL: `http://${memberPlatformRuntimeHost(savedApplicationSettings.memberPlatformHost)}:${savedApplicationSettings.memberPlatformPort}`,
       LED_ROOM_CONNECTION_ENABLED: process.env.LED_ROOM_CONNECTION_ENABLED ?? 'true',
     } }),
   })

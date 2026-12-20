@@ -1,4 +1,5 @@
 const path = require('node:path')
+const { isIPv4 } = require('node:net')
 const { createApplicationResourcePaths } = require('./application-resource-paths.cjs')
 
 const ENTRY_METHODS = Object.freeze(['touch', 'coin', 'wristband'])
@@ -228,7 +229,7 @@ function validateSettingsPatch(value) {
     throw new Error('Secondary idle media path must be a file path or null')
   }
   if ('memberPlatformHost' in patch && (typeof patch.memberPlatformHost !== 'string'
-    || normalizeMemberPlatformHost(patch.memberPlatformHost) !== patch.memberPlatformHost.trim())) {
+    || !isIPv4(patch.memberPlatformHost.trim()))) {
     throw new Error('Member platform host is invalid')
   }
   if ('memberPlatformPort' in patch && normalizeMemberPlatformPort(patch.memberPlatformPort) !== Number(patch.memberPlatformPort)) {
@@ -285,7 +286,12 @@ function validateSettingsPatch(value) {
   return patch
 }
 
-function createApplicationSettingsStore({ fs, settingsPath, resourceRoot }) {
+// Keep legacy invalid values visible for correction, but never pass them to Java.
+function memberPlatformRuntimeHost(host) {
+  return isIPv4(host) ? host : DEFAULT_APPLICATION_SETTINGS.memberPlatformHost
+}
+
+function createApplicationSettingsStore({ fs, settingsPath, resourceRoot, configureMemberPlatform }) {
   if (!fs || !settingsPath) {
     throw new Error('Application settings store requires fs and settingsPath')
   }
@@ -326,8 +332,27 @@ function createApplicationSettingsStore({ fs, settingsPath, resourceRoot }) {
       const temporaryPath = `${settingsPath}.tmp`
       await fs.mkdir(directory, { recursive: true })
       const stored = resources ? resources.serialize(next) : next
-      await fs.writeFile(temporaryPath, `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
-      await fs.rename(temporaryPath, settingsPath)
+      const connectionChanged = next.memberPlatformHost !== current.memberPlatformHost
+        || next.memberPlatformPort !== current.memberPlatformPort
+      let applied = false
+      try {
+        await fs.writeFile(temporaryPath, `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
+        if (configureMemberPlatform && connectionChanged) {
+          await configureMemberPlatform(next.memberPlatformHost, next.memberPlatformPort)
+          applied = true
+        }
+        await fs.rename(temporaryPath, settingsPath)
+      } catch (error) {
+        await fs.rm(temporaryPath, { force: true }).catch(() => {})
+        if (applied) {
+          try {
+            await configureMemberPlatform(memberPlatformRuntimeHost(current.memberPlatformHost), current.memberPlatformPort)
+          } catch (rollbackError) {
+            console.error('Could not restore member platform connection', rollbackError)
+          }
+        }
+        throw error
+      }
       cachedSettings = next
       return structuredClone(next)
     })
@@ -357,6 +382,7 @@ module.exports = {
   SECONDARY_DISPLAY_BACKGROUND_DEFAULT,
   SECONDARY_IDLE_MEDIA_DEFAULT,
   createApplicationSettingsStore,
+  memberPlatformRuntimeHost,
   normalizeApplicationSettings,
   normalizeSecondaryDisplay,
 }

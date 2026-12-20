@@ -64,8 +64,17 @@ const currentIdlePromptText = computed({
   },
 });
 
+// A corrected IP can be explicitly saved even if it matches the previous value.
+const hostEdited = ref(false);
+function editHost() {
+  hostEdited.value = true;
+  savedMessage.value = "";
+  errorMessage.value = "";
+  connectionTestStatus.value = "";
+}
+
 const dirty = computed(
-    () => draft.entryMethod !== saved.value.entryMethod
+    () => hostEdited.value || draft.entryMethod !== saved.value.entryMethod
     || draft.coinCount !== saved.value.coinCount
     || draft.secondaryIdleSubtitleText !== saved.value.secondaryIdleSubtitleText
     || draft.memberPlatformHost !== saved.value.memberPlatformHost
@@ -247,6 +256,7 @@ async function saveSettings() {
     applySettings(
       await api.update(createApplicationSettingsPatch(draft)), false,
     );
+    hostEdited.value = false;
     savedMessage.value = t("applicationSettings.saved");
   } catch (error) {
     errorMessage.value = error?.message || t("applicationSettings.saveFailed");
@@ -260,11 +270,7 @@ async function testMemberPlatform() {
     connectionTestStatus.value = "unavailable";
     return;
   }
-  if (!draft.memberPlatformHost.trim() || !Number.isInteger(Number(draft.memberPlatformPort))
-    || Number(draft.memberPlatformPort) < 1 || Number(draft.memberPlatformPort) > 65535) {
-    connectionTestStatus.value = "invalid";
-    return;
-  }
+  if (validationErrors.value.memberPlatformHost || validationErrors.value.memberPlatformPort) return;
   connectionTestStatus.value = "testing";
   try {
     const result = await api.testMemberPlatform({
@@ -411,15 +417,14 @@ async function testMemberPlatform() {
         <section class="application-settings-connection">
           <label class="application-settings-field">
             <span>{{ t("applicationSettings.memberPlatform.host") }} <b class="required-mark">*</b></span>
-            <input v-model.trim="draft.memberPlatformHost" type="text" autocomplete="off" required :aria-invalid="Boolean(fieldError('memberPlatformHost'))" /><small v-if="fieldError('memberPlatformHost')" class="application-settings-error">{{ fieldError('memberPlatformHost') }}</small>
+            <input v-model.trim="draft.memberPlatformHost" @input="editHost" :disabled="saving || connectionTestStatus === 'testing'" type="text" autocomplete="off" required :aria-invalid="Boolean(fieldError('memberPlatformHost'))" /><small v-if="fieldError('memberPlatformHost')" class="application-settings-error">{{ fieldError('memberPlatformHost') }}</small>
           </label>
           <div class="application-settings-actions">
-            <button class="application-settings-secondary" type="button" :disabled="connectionTestStatus === 'testing'" @click="testMemberPlatform">
+            <button class="application-settings-secondary" type="button" :disabled="saving || connectionTestStatus === 'testing' || Boolean(validationErrors.memberPlatformHost || validationErrors.memberPlatformPort)" @click="testMemberPlatform">
               {{ connectionTestStatus === 'testing' ? t("applicationSettings.memberPlatform.testing") : t("applicationSettings.memberPlatform.test") }}
             </button>
             <span v-if="connectionTestStatus === 'success'" class="application-settings-success">{{ t("applicationSettings.memberPlatform.testSuccess") }}</span>
             <span v-else-if="connectionTestStatus === 'failed'" class="application-settings-error">{{ t("applicationSettings.memberPlatform.testFailed") }}</span>
-            <span v-else-if="connectionTestStatus === 'invalid'" class="application-settings-error">{{ t("applicationSettings.memberPlatform.invalid") }}</span>
           </div>
         </section>
 

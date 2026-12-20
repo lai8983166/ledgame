@@ -57,7 +57,7 @@ export const kioskMessages = {
         testing: "测试中…",
         testSuccess: "会员管理端可访问",
         testFailed: "无法连接会员管理端",
-        invalid: "请检查主机和端口",
+        invalid: "请输入有效的 IPv4 地址，例如 192.168.1.10",
       },
     },
     secondaryDisplay: {
@@ -239,7 +239,7 @@ export const kioskMessages = {
         testing: "Testing…",
         testSuccess: "Member platform is reachable",
         testFailed: "Unable to reach member platform",
-        invalid: "Check the host and port",
+        invalid: "Enter a valid IPv4 address, e.g. 192.168.1.10",
       },
       loadFailed: "Unable to load configuration",
       saveFailed: "Unable to save configuration",

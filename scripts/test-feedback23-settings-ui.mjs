@@ -65,6 +65,27 @@ const font = index => page.locator('input[min="32"]').nth(index);
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/tests/ui/catalog-library-harness.html`, { timeout: 60000 });
   await page.waitForFunction(() => window.mountComponent);
+  await check('会员 IP 保存失败可改回原值，旧非法配置可纠正并重开', async () => {
+    await mount('ApplicationSettingsView');
+    const host = page.getByRole('textbox', { name: /会员管理端 IP/ });
+    await page.evaluate(() => { window.fixture.failSave = true; });
+    await host.fill('192.168.1.10');
+    await save().click();
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.persisted().memberPlatformHost), '127.0.0.1');
+    await page.evaluate(() => { window.fixture.failSave = false; });
+    await host.fill('127.0.0.1');
+    assert.ok(await save().isEnabled());
+    await save().click();
+    assert.ok(await save().isDisabled());
+    await page.evaluate(() => window.fixture.set({ memberPlatformHost: '192.168.1. 10' }));
+    await mount('ApplicationSettingsView');
+    assert.equal(await host.getAttribute('aria-invalid'), 'true');
+    await host.fill('192.168.1.10');
+    await save().click();
+    await mount('ApplicationSettingsView');
+    assert.equal(await host.inputValue(), '192.168.1.10');
+  });
   await check('保存密码初始回显、保存后保留、重新进入仍回显，空密码继续保留原密码', async () => {
     await mount('ApplicationSettingsView');
     const password = page.locator('input[maxlength="12"]');

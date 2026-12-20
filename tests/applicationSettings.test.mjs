@@ -307,3 +307,46 @@ test("navigation title, managed icon and touch exit password persist with safe v
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('invalid IP and rejected connection leave the previous file and cache intact', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'led-ip-'));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  const settingsPath = path.join(directory, 'application.json');
+  const original = JSON.stringify({memberPlatformHost:'192.168.1.10', memberPlatformPort:18090});
+  await writeFile(settingsPath, original);
+  const calls = [];
+  const store = createApplicationSettingsStore({fs, settingsPath, configureMemberPlatform:async (host, port) => {
+    calls.push([host, port]);
+    assert.equal(await readFile(settingsPath, 'utf8'), original);
+    if (host === '192.168.1.11') throw Error('backend rejected');
+  }});
+  for (const host of ['192.168.1. 10', '999.999.999.999', '192.168.001.2', '127.1', 'localhost', '127.0.0.1:8090']) {
+    await assert.rejects(store.update({memberPlatformHost:host}), /host is invalid/);
+  }
+  assert.deepEqual(calls, []);
+  await assert.rejects(store.update({memberPlatformHost:'192.168.1.11', coinCount:7}), /backend rejected/);
+  assert.equal(await readFile(settingsPath,'utf8'), original);
+  assert.equal((await store.get()).memberPlatformHost,'192.168.1.10');
+  assert.deepEqual(await fs.readdir(directory), ['application.json']);
+  await store.update({memberPlatformHost:'192.168.1.12'});
+  assert.deepEqual(calls, [['192.168.1.11',18090],['192.168.1.12',18090]]);
+  assert.equal(JSON.parse(await readFile(settingsPath,'utf8')).memberPlatformHost,'192.168.1.12');
+});
+
+test('a failed file replacement restores the prior connection and a legacy invalid IP can be repaired', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'led-ip-'));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  const settingsPath = path.join(directory, 'application.json');
+  const original = JSON.stringify({memberPlatformHost:'192.168.1. 10',memberPlatformPort:18090});
+  await writeFile(settingsPath, original);
+  const calls = [];
+  const io = {...fs, rename:async () => { throw Error('file locked'); }};
+  const store = createApplicationSettingsStore({fs:io,settingsPath,configureMemberPlatform:async (...args)=>calls.push(args)});
+  assert.equal((await store.get()).memberPlatformHost,'192.168.1. 10');
+  await assert.rejects(store.update({memberPlatformHost:'192.168.1.10'}), /file locked/);
+  assert.deepEqual(calls,[['192.168.1.10',18090],['127.0.0.1',18090]]);
+  assert.equal(await readFile(settingsPath,'utf8'),original);
+  io.rename = fs.rename;
+  await store.update({memberPlatformHost:'192.168.1.10'});
+  assert.equal((await createApplicationSettingsStore({fs,settingsPath}).get()).memberPlatformHost,'192.168.1.10');
+});

@@ -1,6 +1,12 @@
 const inRange = (value, min, max) => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 const length = value => Array.from(typeof value === 'string' ? value.trim() : '').length;
 
+function validIPv4(value) {
+  if (typeof value !== 'string') return false;
+  const parts = value.trim().split('.');
+  return parts.length === 4 && parts.every(part => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
+}
+
 export function applicationSettingsValidation(settings) {
   const errors = {};
   if (length(settings.navigationTitle) < 1 || length(settings.navigationTitle) > 64) errors.navigationTitle = ['applicationSettings.validation.text', { min: 1, max: 64 }];
@@ -16,7 +22,7 @@ export function applicationSettingsValidation(settings) {
   }
   if (length(settings.secondaryIdlePromptText) < 1 || length(settings.secondaryIdlePromptText) > 64) errors.secondaryIdlePromptText = ['applicationSettings.validation.text', { min: 1, max: 64 }];
   if (length(settings.secondaryIdleSubtitleText) > 64) errors.secondaryIdleSubtitleText = ['applicationSettings.validation.text', { min: 0, max: 64 }];
-  if (!settings.memberPlatformHost?.trim() || /[/:]/.test(settings.memberPlatformHost)) errors.memberPlatformHost = ['applicationSettings.memberPlatform.invalid'];
+  if (!validIPv4(settings.memberPlatformHost)) errors.memberPlatformHost = ['applicationSettings.memberPlatform.invalid'];
   if (!inRange(settings.memberPlatformPort, 1, 65535)) errors.memberPlatformPort = ['applicationSettings.memberPlatform.invalid'];
   return errors;
 }
