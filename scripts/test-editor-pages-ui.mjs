@@ -124,6 +124,32 @@ try {
     await page.evaluate(()=>{const s=window.getComponentSetup();s.selectDrawingTool('add');s.handleCellClick(0,0);});
     assert.equal(await dirty(),true);
   });
+  await check('调整窗口后切回关卡配置时保持相同的文字显示尺寸',async()=>{
+    const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const sizes=async()=>{
+      await settle();
+      return page.locator('.editor-level-page').evaluate(panel=>
+        ['h2','.level-limit-fields input'].map(selector=>{
+          const el=panel.querySelector(selector);
+          return [getComputedStyle(el).fontSize,el.getBoundingClientRect().height];
+        }));
+    };
+    await page.evaluate(()=>window.mountComponent('SimpleGameEditorView',
+      {gameId:7,openGlobalConfigOnEntry:true},{applicationShell:true}));
+    await page.waitForFunction(()=>window.getComponentSetup()?.editorFitReady);
+    await tab('levels').click();
+    for(const [width,height] of [[1366,768],[1920,1080],[1280,720],[1600,900],[1024,768],[3072,1688]]){
+      await page.setViewportSize({width,height});
+      const expected=await sizes();
+      assert.ok(expected.every(([,height])=>height>0));
+      for(const name of ['global','wiring']){
+        await tab(name).click();
+        await settle();
+        await tab('levels').click();
+        assert.deepEqual(await sizes(),expected,[width,height,name].join(' '));
+      }
+    }
+  });
   await check('新建默认配置页，Rank全局配置同级嵌入',async()=>{
     await page.evaluate(()=>{const initialDocument=structuredClone(window.fixture.doc);delete initialDocument.id;window.mountComponent('SimpleGameEditorView',{initialDocument,openGlobalConfigOnEntry:true});});
     await page.waitForFunction(()=>window.getComponentSetup()?.editorPage==='global');

@@ -738,8 +738,9 @@ function scheduleEditorFitMeasurement() {
   });
 }
 
-// A tab change need not resize the outer viewport. Refit after v-show updates.
-watch(editorPage, measureEditorFit, { flush: 'post' });
+// v-show can still hide the level panel during a post-flush watcher.
+// Wait for visibility updates so zero-sized bounds cannot inflate the overflow.
+watch(editorPage, () => nextTick(measureEditorFit), { flush: 'post' });
 
 function measureEditorFit() {
   if (!editorMounted) {
