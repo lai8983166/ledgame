@@ -990,7 +990,15 @@ function scheduleEngineStatePublish(state) {
   const throttleMs = Number.isFinite(runtimeStateThrottleMs)
     ? Math.max(0, runtimeStateThrottleMs)
     : 100
-  if (throttleMs === 0) {
+  // Deliver the first post-countdown snapshot before the opening GIF frames.
+  const countdownEnded = state.debugSwitchCountdownComplete === true
+    && !latestEngineState?.debugSwitchCountdownComplete
+  if (countdownEnded) {
+    clearTimeout(runtimeStatePublishTimer)
+    runtimeStatePublishTimer = null
+    pendingRuntimeState = null
+  }
+  if (throttleMs === 0 || countdownEnded) {
     publishEngineState(state)
     return
   }

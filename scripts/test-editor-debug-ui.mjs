@@ -66,7 +66,7 @@ await context.addInitScript(()=>{
       }else if(request.command==='idleaftercompletion' && request.sessionId===state.sessionId && state.engineState==='STOPPED'){
         window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}});
       }else if(request.command==='switchlevel'){
-        state={...state,engineState:'STARTING',currentStageIndex:request.levelIndex};
+        state={...state,engineState:'STARTING',currentStageIndex:request.levelIndex,debugSwitchCountdownComplete:false};
       }else if(request.command==='pause')state.engineState='PAUSED';else if(request.command==='resume')state.engineState='RUNNING';return ret();},
     enterGameFlow:async()=>{window.fixture.requests.push(['game-flow']);return ret();},
   };
@@ -245,13 +245,36 @@ try{
     assert.match(await time('时间限制(秒)').innerText(),/^45$/);
     const highlighted=()=>page.locator('.debug-level-list button.selected[aria-pressed="true"]').evaluateAll(xs=>xs.map(x=>x.dataset.debugLevel));
     assert.deepEqual(await highlighted(),['0']);
-    for(const engineState of ['PAUSED','STARTING','RUNNING']){
-      await page.evaluate(async engineState=>window.fixture.update({...(await window.ledGame.gameState()).data,engineState}),engineState);
-      assert.deepEqual(await highlighted(),[engineState==='RUNNING'?'2':'0']);
+    for(const [engineState,debugSwitchCountdownComplete,expected] of [
+      ['PAUSED',false,'0'],['STARTING',false,'0'],['STARTING',true,'2'],['RUNNING',false,'2'],
+    ]){
+      await page.evaluate(async patch=>window.fixture.update({...(await window.ledGame.gameState()).data,...patch}),
+        {engineState,debugSwitchCountdownComplete});
+      assert.deepEqual(await highlighted(),[expected]);
     }
     assert.deepEqual((await page.evaluate(()=>window.fixture.requests))
       .filter(([kind,request])=>kind==='command' && request.command==='switchlevel')
       .slice(-2).map(([,request])=>request.levelIndex),[1,2]);
+    await button('结束游戏').click();
+    await button('退出调试，返回编辑').click();
+  });
+
+  await check('Level 1 切到 Level 2，321 结束后开场动画期间立即切换高亮',async()=>{
+    await page.evaluate(()=>window.fixture.update({engineState:'IDLE',queueSummary:{waiting:[]}}));
+    const game=await page.evaluate(()=>window.fixture.simple);
+    game.levels=[{label:'Level 1'},{label:'Level 2'}];
+    await mount('EditorDebugWorkspace',{game});
+    const update=patch=>page.evaluate(async patch=>window.fixture.update({...(await window.ledGame.gameState()).data,...patch}),patch);
+    const selected=()=>page.locator('.debug-level-list .selected[aria-pressed="true"]').allTextContents();
+    await button('开始游戏').click();
+    await update({engineState:'RUNNING',currentStageIndex:0});
+    assert.deepEqual(await selected(),['Level 1']);
+    await button('Level 2').click();
+    assert.deepEqual(await selected(),['Level 1']);
+    await update({engineState:'STARTING',debugSwitchCountdownComplete:true});
+    assert.deepEqual(await selected(),['Level 2']);
+    await update({engineState:'RUNNING',debugSwitchCountdownComplete:false});
+    assert.deepEqual(await selected(),['Level 2']);
     await button('结束游戏').click();
     await button('退出调试，返回编辑').click();
   });

@@ -68,3 +68,24 @@ test('embedded startup binds RGB before Java and passes the matching port to the
   assert.match(source,/stopFrameServer\(shouldUseEmbeddedBackend && !quitCleanupStarted\)/);
   assert.match(await readFile(new URL('../../ledGame-backend/src/main/resources/application.yml',import.meta.url),'utf8'),/port: \$\{LED_DEBUG_TCP_PORT:3002\}/);
 });
+
+test('debug countdown completion immediately supersedes the queued countdown frame',()=>{
+  const published=[];
+  const context=vm.createContext({
+    runtimeStateThrottleMs:100, pendingRuntimeState:null, runtimeStatePublishTimer:null, latestEngineState:null,
+    setTimeout,clearTimeout,
+    publishEngineState(state){ context.latestEngineState=state; published.push(state); },
+  });
+  vm.runInContext(source.slice(source.indexOf('function scheduleEngineStatePublish('),source.indexOf('function startRuntimeStateStream()')),context);
+  const countdown={engineState:'STARTING',currentStageIndex:1};
+  const opening={...countdown,debugSwitchCountdownComplete:true};
+  context.scheduleEngineStatePublish(countdown);
+  assert.deepEqual(published,[]);
+  context.scheduleEngineStatePublish(opening);
+  assert.deepEqual(published,[opening]);
+  assert.equal(context.pendingRuntimeState,null);
+  assert.equal(context.runtimeStatePublishTimer,null);
+  context.scheduleEngineStatePublish(opening);
+  assert.equal(published.length,1);
+  clearTimeout(context.runtimeStatePublishTimer);
+});

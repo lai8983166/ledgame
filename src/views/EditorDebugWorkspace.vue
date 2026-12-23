@@ -59,11 +59,11 @@ const completedSession=ref(null);
 const gameplay=computed(()=>state.value.gameplay || (state.value.engineState==='IDLE' && completedSession.value?.gameplay) || {});
 const selectedLevelIndex=computed(()=>active.value && Number.isInteger(state.value.currentStageIndex)
   ? state.value.currentStageIndex : options.startLevel-1);
-// STARTING already describes the requested stage. Keep the previous button
-// selected through the countdown, including pauses and replacement requests.
-const playingLevelIndex=ref(null);
-const highlightedLevelIndex=computed(()=>active.value && playingLevelIndex.value!==null
-  ? playingLevelIndex.value : selectedLevelIndex.value);
+// STARTING covers both the countdown and the level's opening GIF.
+// The button changes between them, while gameplay still waits for the GIF.
+const confirmedLevelIndex=ref(null);
+const highlightedLevelIndex=computed(()=>active.value && confirmedLevelIndex.value!==null
+  ? confirmedLevelIndex.value : selectedLevelIndex.value);
 const levelButtons=ref(null);
 watch(highlightedLevelIndex,index=>{
   const list=levelButtons.value, button=list?.children[index];
@@ -136,8 +136,10 @@ function apply(result){
     && (data.engineState==='STARTING' || (data.engineState==='PAUSED' && startupInProgress.value));
   if(!startupInProgress.value)levelOpening.value=false;
   state.value=data;
-  if(!active.value)playingLevelIndex.value=null;
-  else if(data.engineState==='RUNNING')playingLevelIndex.value=selectedLevelIndex.value;
+  if(!active.value)confirmedLevelIndex.value=null;
+  else if(data.engineState==='RUNNING' || data.debugSwitchCountdownComplete===true){
+    confirmedLevelIndex.value=selectedLevelIndex.value;
+  }
   if(data.gameTime)lastGameTime.value=data.gameTime;
   if(active.value && !startingStandby.value && (pixels.value.length!==props.game.siteSizeHeight || pixels.value[0]?.length!==props.game.siteSizeWidth))pixels.value=blank();
   if(data.engineState==='STOPPED' && sessionId.value && data.sessionId===sessionId.value
