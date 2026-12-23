@@ -65,6 +65,18 @@ const font = index => page.locator('input[min="32"]').nth(index);
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/tests/ui/catalog-library-harness.html`, { timeout: 60000 });
   await page.waitForFunction(() => window.mountComponent);
+  await check('启动副屏默认关闭，勾选和取消后重新进入配置', async () => {
+    const checkbox = page.getByRole('checkbox', {name:'启动时打开副屏'});
+    await mount('ApplicationSettingsView');
+    await checkbox.waitFor();
+    assert.equal(await checkbox.isChecked(), false);
+    for (const value of [true,false]) {
+      await checkbox.setChecked(value);
+      await save().click();
+      await mount('ApplicationSettingsView');
+      assert.equal(await checkbox.isChecked(), value);
+    }
+  });
   await check('会员 IP 保存失败可改回原值，旧非法配置可纠正并重开', async () => {
     await mount('ApplicationSettingsView');
     const host = page.getByRole('textbox', { name: /会员管理端 IP/ });

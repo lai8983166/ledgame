@@ -281,7 +281,7 @@ if (windowKind === 'main') {
   exposeApi('secondaryDisplay', {
     list: () => ipcRenderer.invoke('secondary-display:list'),
     select: (displayId) => ipcRenderer.invoke('secondary-display:select', displayId),
-    open: () => ipcRenderer.invoke('secondary-display:open'),
+    open: reason => ipcRenderer.invoke('secondary-display:open', reason),
     onChanged: (callback) => {
       const listener = (_event, state) => callback(state)
       ipcRenderer.on('secondary-display-changed', listener)

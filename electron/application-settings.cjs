@@ -41,6 +41,7 @@ const DEFAULT_APPLICATION_SETTINGS = Object.freeze({
   mode: 'game',
   memberPlatformHost: '127.0.0.1',
   memberPlatformPort: 8090,
+  openSecondaryOnStartup: false,
   secondaryDisplay: null,
   touchIdlePromptTexts: TOUCH_IDLE_PROMPT_DEFAULTS,
   touchIdlePromptFontSize: TOUCH_IDLE_PROMPT_FONT_SIZE_DEFAULT,
@@ -158,6 +159,7 @@ function normalizeApplicationSettings(value) {
     coinCount: Number.isInteger(source.coinCount) && source.coinCount >= 1 && source.coinCount <= 999 ? source.coinCount : 1,
     memberPlatformHost: normalizeMemberPlatformHost(source.memberPlatformHost),
     memberPlatformPort: normalizeMemberPlatformPort(source.memberPlatformPort),
+    openSecondaryOnStartup: source.openSecondaryOnStartup === true,
     secondaryDisplay: normalizeSecondaryDisplay(source.secondaryDisplay),
     touchIdlePromptTexts: normalizeTouchIdlePromptTexts(
       source.touchIdlePromptTexts ?? source.touchIdlePromptText,
@@ -190,6 +192,9 @@ function normalizeApplicationSettings(value) {
 
 function validateSettingsPatch(value) {
   const patch = value && typeof value === 'object' ? value : {}
+  if ('openSecondaryOnStartup' in patch && typeof patch.openSecondaryOnStartup !== 'boolean') {
+    throw new Error('Expected a boolean startup display setting')
+  }
   if ('touchPreparationTimeoutSeconds' in patch && (!Number.isInteger(patch.touchPreparationTimeoutSeconds)
     || patch.touchPreparationTimeoutSeconds < 1 || patch.touchPreparationTimeoutSeconds > 3600)) {
     throw new Error('Touch preparation timeout must be an integer between 1 and 3600 seconds')

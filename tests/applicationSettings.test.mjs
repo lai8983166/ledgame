@@ -29,6 +29,7 @@ const DEFAULT_PROMPT_TEXTS = {
   "ar-SA": "ابدأ اللعبة",
 };
 const BRAND_DEFAULTS = {
+  openSecondaryOnStartup: false,
   secondaryIdleSubtitleFontSize: 72,
   touchPreparationTimeoutSeconds: 20,
   touchReadyCountdownSeconds: 5,
@@ -283,6 +284,7 @@ test("navigation title, managed icon and touch exit password persist with safe v
       applicationIconPath: iconPath,
       secondaryDisplayBackgroundPath: path.join(directory, "branding", "secondary-display-background.png"),
       secondaryIdleMediaPath: path.join(directory, "branding", "secondary-idle-media-1.mp4"),
+      openSecondaryOnStartup: true,
       touchExitPassword: "123456",
     });
     assert.equal(saved.navigationTitle, "Fun Floor");
@@ -295,6 +297,8 @@ test("navigation title, managed icon and touch exit password persist with safe v
       saved.secondaryIdleMediaPath,
       path.resolve(directory, "branding", "secondary-idle-media-1.mp4"),
     );
+    assert.equal(saved.openSecondaryOnStartup, true);
+    await assert.rejects(() => store.update({ openSecondaryOnStartup: "false" }), /boolean/);
     assert.equal(saved.touchExitPassword, "123456");
     assert.deepEqual(await createApplicationSettingsStore({ fs, settingsPath }).get(), saved);
 

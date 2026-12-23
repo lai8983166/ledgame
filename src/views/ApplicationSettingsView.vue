@@ -26,6 +26,7 @@ const saved = ref({
   touchIdlePromptFontSize: 72,
   touchPreparationTimeoutSeconds: 20,
   touchReadyCountdownSeconds: TOUCH_GAME_COUNTDOWN_SECONDS,
+  openSecondaryOnStartup: false,
   secondaryIdlePromptText: "LED FLOOR GAME",
   secondaryIdlePromptFontSize: 72,
   secondaryIdleSubtitleFontSize: 72,
@@ -43,6 +44,7 @@ const draft = reactive({
   touchIdlePromptFontSize: 72,
   touchPreparationTimeoutSeconds: 20,
   touchReadyCountdownSeconds: TOUCH_GAME_COUNTDOWN_SECONDS,
+  openSecondaryOnStartup: false,
   secondaryIdlePromptText: "LED FLOOR GAME",
   secondaryIdlePromptFontSize: 72,
   secondaryIdleSubtitleFontSize: 72,
@@ -83,6 +85,7 @@ const dirty = computed(
     || draft.touchIdlePromptFontSize !== saved.value.touchIdlePromptFontSize
     || draft.touchPreparationTimeoutSeconds !== saved.value.touchPreparationTimeoutSeconds
     || draft.touchReadyCountdownSeconds !== saved.value.touchReadyCountdownSeconds
+    || draft.openSecondaryOnStartup !== saved.value.openSecondaryOnStartup
     || draft.secondaryIdlePromptText !== saved.value.secondaryIdlePromptText
     || draft.secondaryIdlePromptFontSize !== saved.value.secondaryIdlePromptFontSize
     || draft.secondaryIdleSubtitleFontSize !== saved.value.secondaryIdleSubtitleFontSize
@@ -163,6 +166,7 @@ function applySettings(settings, preserveDraft = true) {
       && settings.touchPreparationTimeoutSeconds >= 1 && settings.touchPreparationTimeoutSeconds <= 3600
       ? settings.touchPreparationTimeoutSeconds : 20,
     touchReadyCountdownSeconds: normalizeTouchReadyCountdownSeconds(settings?.touchReadyCountdownSeconds),
+    openSecondaryOnStartup: settings?.openSecondaryOnStartup === true,
     secondaryIdlePromptText: typeof settings?.secondaryIdlePromptText === "string"
       && settings.secondaryIdlePromptText.trim()
       ? settings.secondaryIdlePromptText.trim()
@@ -303,6 +307,10 @@ async function testMemberPlatform() {
           <label class="application-settings-field"><span>{{ t('management.navigationTitle') }} <b class="required-mark">*</b></span><input v-model.trim="draft.navigationTitle" type="text" maxlength="64" required :aria-invalid="Boolean(fieldError('navigationTitle'))" /><small v-if="fieldError('navigationTitle')" class="application-settings-error">{{ fieldError('navigationTitle') }}</small></label>
           <label class="application-settings-field"><span>{{ t('management.exitPassword') }}</span><input v-model="draft.touchExitPassword" type="text" inputmode="numeric" maxlength="12" autocomplete="off" :aria-invalid="Boolean(fieldError('touchExitPassword'))" /><small v-if="fieldError('touchExitPassword')" class="application-settings-error">{{ fieldError('touchExitPassword') }}</small></label>
           <div class="application-settings-actions"><button class="application-settings-secondary" type="button" @click="chooseApplicationIcon">{{ t('management.chooseIcon') }}</button><span>{{ applicationIconLabel }}</span></div>
+          <label class="application-settings-field">
+            <span>{{ t('applicationSettings.openSecondaryOnStartup') }}</span>
+            <input v-model="draft.openSecondaryOnStartup" type="checkbox" :disabled="saving" />
+          </label>
           <div class="application-settings-actions application-settings-background-actions">
             <button class="application-settings-secondary" type="button" @click="chooseSecondaryBackground">{{ t('management.chooseSecondaryBackground') }}</button>
             <span>{{ secondaryBackgroundLabel }}</span>
@@ -503,6 +511,15 @@ async function testMemberPlatform() {
   color: var(--ui-text-secondary);
   background: var(--ui-input);
   font: inherit;
+}
+
+.application-settings-field input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 .application-settings-input-row {

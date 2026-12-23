@@ -62,6 +62,10 @@ try {
     await page.locator('.pixel-layout-toggle input').first().uncheck();
     await page.locator('.pixel-layout-actions .primary').click();
     await page.locator('.editor-save-toast').filter({hasText:'保存成功'}).waitFor({timeout:4000});
+    assert.equal(await page.locator('.pixel-layout-dialog').isVisible(),true);
+    await page.locator('.pixel-layout-actions .primary').click();
+    await page.keyboard.press('Escape');
+    await page.locator('.pixel-layout-dialog').waitFor({state:'hidden'});
     const size=async selector=>page.locator(selector).first().evaluate(node=>getComputedStyle(node).fontSize);
     await tab('global').click();
     for(const selector of ['.global-config-label','.global-config-field input','.global-config-field button'])

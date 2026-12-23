@@ -243,6 +243,12 @@ try{
     assert.match(await time('时间限制(秒)').innerText(),/^35$/);
     await page.locator('[data-debug-level="2"]').click();
     assert.match(await time('时间限制(秒)').innerText(),/^45$/);
+    const highlighted=()=>page.locator('.debug-level-list button.selected[aria-pressed="true"]').evaluateAll(xs=>xs.map(x=>x.dataset.debugLevel));
+    assert.deepEqual(await highlighted(),['0']);
+    for(const engineState of ['PAUSED','STARTING','RUNNING']){
+      await page.evaluate(async engineState=>window.fixture.update({...(await window.ledGame.gameState()).data,engineState}),engineState);
+      assert.deepEqual(await highlighted(),[engineState==='RUNNING'?'2':'0']);
+    }
     assert.deepEqual((await page.evaluate(()=>window.fixture.requests))
       .filter(([kind,request])=>kind==='command' && request.command==='switchlevel')
       .slice(-2).map(([,request])=>request.levelIndex),[1,2]);

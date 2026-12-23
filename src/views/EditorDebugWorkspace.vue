@@ -1,5 +1,5 @@
 <script setup>
-import {computed,ref,reactive,onMounted,onBeforeUnmount,nextTick} from 'vue';
+import {computed,ref,reactive,watch,onMounted,onBeforeUnmount,nextTick} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {normalizeLevelOption} from '../lib/simpleLevelOptions.js';
 import DebugLightBoard from '../components/DebugLightBoard.vue';
@@ -59,6 +59,19 @@ const completedSession=ref(null);
 const gameplay=computed(()=>state.value.gameplay || (state.value.engineState==='IDLE' && completedSession.value?.gameplay) || {});
 const selectedLevelIndex=computed(()=>active.value && Number.isInteger(state.value.currentStageIndex)
   ? state.value.currentStageIndex : options.startLevel-1);
+// STARTING already describes the requested stage. Keep the previous button
+// selected through the countdown, including pauses and replacement requests.
+const playingLevelIndex=ref(null);
+const highlightedLevelIndex=computed(()=>active.value && playingLevelIndex.value!==null
+  ? playingLevelIndex.value : selectedLevelIndex.value);
+const levelButtons=ref(null);
+watch(highlightedLevelIndex,index=>{
+  const list=levelButtons.value, button=list?.children[index];
+  if(!button)return;
+  const bounds=list.getBoundingClientRect(),target=button.getBoundingClientRect();
+  if(target.top<bounds.top)list.scrollTop+=target.top-bounds.top;
+  else if(target.bottom>bounds.bottom)list.scrollTop+=target.bottom-bounds.bottom;
+},{flush:'post'});
 const stageOption=computed(()=>normalizeLevelOption(levelList.value[selectedLevelIndex.value]?.option));
 const isRank=computed(()=>props.game.type==='rank');
 const rankPlayers=computed(()=>{
@@ -123,6 +136,8 @@ function apply(result){
     && (data.engineState==='STARTING' || (data.engineState==='PAUSED' && startupInProgress.value));
   if(!startupInProgress.value)levelOpening.value=false;
   state.value=data;
+  if(!active.value)playingLevelIndex.value=null;
+  else if(data.engineState==='RUNNING')playingLevelIndex.value=selectedLevelIndex.value;
   if(data.gameTime)lastGameTime.value=data.gameTime;
   if(active.value && !startingStandby.value && (pixels.value.length!==props.game.siteSizeHeight || pixels.value[0]?.length!==props.game.siteSizeWidth))pixels.value=blank();
   if(data.engineState==='STOPPED' && sessionId.value && data.sessionId===sessionId.value
@@ -257,7 +272,7 @@ function displayFrame(frame){
 }
 onMounted(async()=>{
   // Opening a display must not delay or prevent hardware preparation.
-  window.secondaryDisplay?.open?.().catch(error=>console.warn('Debug secondary display unavailable',error));
+  window.secondaryDisplay?.open?.('debug').catch(error=>console.warn('Debug secondary display unavailable',error));
   balanceTimer=setInterval(()=>balanceNow.value=Date.now(),1000);
   removeState=api.onEngineState?.(apply);
   removeFrame=api.onLedFrame?.(displayFrame);
@@ -284,10 +299,10 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(hardwareNoticeTimer);clearInterval
         <label><span>{{t('editorDebug.players')}}</span><select v-model.number="options.userCount" data-testid="debug-player-count" :disabled="busy || active || !!preparation"><option v-for="count in playerCounts" :key="count" :value="count">{{count}}</option></select></label>
         <section class="debug-level-section" :aria-label="t('editorDebug.levelList')">
           <h2>{{t('editorDebug.levelList')}}</h2>
-          <div class="debug-level-list">
+          <div ref="levelButtons" class="debug-level-list">
             <button v-for="(level,index) in levelList" :key="index" class="soft-button" type="button"
-              :data-debug-level="index" :class="{selected:selectedLevelIndex===index}"
-              :aria-pressed="selectedLevelIndex===index" :disabled="levelChoiceDisabled" @click="selectLevel(index)">
+              :data-debug-level="index" :class="{selected:highlightedLevelIndex===index}"
+              :aria-pressed="highlightedLevelIndex===index" :disabled="levelChoiceDisabled" @click="selectLevel(index)">
               <span>{{level.label || `${t('editorDebug.level')} ${index+1}`}}</span>
             </button>
           </div>
@@ -369,7 +384,7 @@ h1{font-size:24px;margin:0;overflow-wrap:anywhere}
 .debug-level-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;max-height:230px;overflow:auto;padding:2px}
 .debug-level-list button{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;padding:8px}
 .debug-level-list button span{overflow-wrap:anywhere;min-width:0}
-.debug-level-list button.selected{border-color:var(--ui-accent);box-shadow:var(--ui-selected-shadow)}
+.debug-level-list button.selected{color:var(--ui-accent);background:var(--ui-active);border-color:var(--ui-accent);box-shadow:inset 0 0 0 2px var(--ui-accent);font-weight:700}
 .debug-game-information{display:flex;flex:1;flex-direction:column;gap:18px;margin-top:22px}
 .debug-game-information h2{font-size:17px;font-weight:500;margin:0 0 6px}
 .debug-game-information .debug-game-mode{margin:0}

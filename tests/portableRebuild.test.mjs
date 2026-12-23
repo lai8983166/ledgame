@@ -90,8 +90,21 @@ const verifyArchive = archive => {
     assert.ok(entries.includes(name), `Missing ${name} in ZIP`)
   }
 }
+const { releaseGameIds } = require('../scripts/release-games.cjs')
+test('release game IDs must be explicit, unique positive integers', () => {
+  assert.deepEqual(releaseGameIds({ 正式游戏列表: { rank: 387, simple: 2 } }), [2, 387])
+  for (const list of [null, {}, {bad: 0}, {bad: '1'}, {a: 2, b: 2}, [1, 2]]) {
+    assert.throws(() => releaseGameIds({ 正式游戏列表: list }), /正式游戏列表/)
+  }
+})
+
+function prepareDatabase({ stage }) {
+  const directory = path.join(stage, 'customer-database')
+  write(directory, 'runtime/ledgame.mv.db', 'official games only')
+  return directory
+}
 const run = (fixture, options = {}) => rebuildPortable({ projectRoot: fixture.root,
-  probe: noProcesses, prepare: noPreparation, build: fakeBuild, verify, verifyArchive, signer, ...options })
+  probe: noProcesses, prepare: noPreparation, build: fakeBuild, verify, verifyArchive, signer, prepareDatabase, ...options })
 
 test('rebuilding retains edited data and resources, while ZIP excludes machine license and temporary data', async t => {
   const current = fixture(t)
@@ -107,7 +120,9 @@ test('rebuilding retains edited data and resources, while ZIP excludes machine l
   assert.equal(fs.readFileSync(path.join(result.work, 'LED Game Play.exe'), 'utf8'), 'old-play-program')
   const archived = JSON.parse(fs.readFileSync(result.archives[0], 'utf8'))
   assert.equal(archived.includes('LED Game Play.exe'), false)
-  for (const required of ['data/database/runtime/ledgame.mv.db', 'data/database/backups/saved.mv.db',
+  assert.equal(archived.includes('data/database/backups/saved.mv.db'), false)
+  assert.ok(fs.existsSync(path.join(current.source,'data/database/backups/saved.mv.db')))
+  for (const required of ['data/database/runtime/ledgame.mv.db', 'resources/seed-database/runtime/ledgame.mv.db',
     'data/settings/application.json', 'data/settings/language.json',
     'data/branding/application-icon-user.png', 'data/branding/secondary-display-background-user.png',
     'data/branding/secondary-idle-media-user.mp4', 'resources/media/user.mp4', 'elc408/conf.json']) {
@@ -226,6 +241,19 @@ test('staged files must actually match saved customer data before replacing the 
     write(path.join(options.config.directories.output, 'win-unpacked'), 'data/settings/application.json', '{}')
   } }), /did not preserve data\/settings/)
   assert.equal(fs.readFileSync(path.join(current.source, 'LED Game.exe'), 'utf8'), 'old-program')
+})
+
+test('a missing game or an unfiltered seed refuses publication', async t => {
+  const current = fixture(t)
+  const before = await preservedFingerprint(current.source)
+  await assert.rejects(run(current, {prepareDatabase: () => { throw new Error('missing game') }}), /missing game/)
+  await assert.rejects(run(current, {build: async options => {
+    await fakeBuild(options)
+    if (options.targets.includes('zip')) {
+      write(path.join(options.config.directories.output,'win-unpacked'), 'resources/seed-database/runtime/ledgame.mv.db', 'unfiltered')
+    }
+  }}), /did not preserve resources/)
+  assert.deepEqual(await preservedFingerprint(current.source), before)
 })
 
 test('a ZIP missing the play executable is rejected before replacing either release artifact', async t => {

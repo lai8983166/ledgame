@@ -452,14 +452,14 @@ onBeforeUnmount(() => {
 .global-config-header h2 {
   margin: 0;
   color: var(--ui-text);
-  font-size: 18px;
+  font-size: var(--config-title-size);
   font-weight: 680;
 }
 
 .global-config-header p {
   margin: 4px 0 0;
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: var(--config-body-size);
 }
 
 .global-config-body {
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {
 .global-config-section h3 {
   margin: 0 0 10px;
   color: var(--ui-text);
-  font-size: 14px;
+  font-size: var(--config-section-size);
   font-weight: 680;
 }
 
@@ -495,7 +495,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 6px;
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--config-body-size);
   font-weight: 650;
 }
 
@@ -511,7 +511,7 @@ onBeforeUnmount(() => {
   background: var(--ui-input);
   box-shadow: var(--ui-inset);
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--config-body-size);
 }
 
 .global-config-field input[type="number"] {
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: var(--ui-surface);
   color: var(--ui-text-secondary);
-  font-size: 12px;
+  font-size: var(--config-body-size);
   box-shadow: var(--ui-shadow);
 }
 
@@ -545,14 +545,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--config-body-size);
   font-weight: 600;
 }
 
 .global-config-error {
   margin: 0;
   color: var(--ui-error);
-  font-size: 13px;
+  font-size: var(--config-body-size);
 }
 
 .global-config-actions {
@@ -582,7 +582,7 @@ onBeforeUnmount(() => {
 
 .global-config-inline-preview-placeholder {
   color: var(--ui-text-secondary);
-  font-size: 12px;
+  font-size: var(--config-body-size);
 }
 
 .global-config-cover-preview {

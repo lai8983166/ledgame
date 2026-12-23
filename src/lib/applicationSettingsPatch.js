@@ -15,6 +15,7 @@ export function createApplicationSettingsPatch(settings) {
   if (settings && Object.hasOwn(settings, 'secondaryIdleSubtitleStyle')) patch.secondaryIdleSubtitleStyle = settings.secondaryIdleSubtitleStyle;
   if (settings && Object.hasOwn(settings, 'touchPreparationTimeoutSeconds')) patch.touchPreparationTimeoutSeconds = settings.touchPreparationTimeoutSeconds;
   if (settings && Object.hasOwn(settings, 'touchReadyCountdownSeconds')) patch.touchReadyCountdownSeconds = settings.touchReadyCountdownSeconds;
+  if (settings && Object.hasOwn(settings, 'openSecondaryOnStartup')) patch.openSecondaryOnStartup = settings.openSecondaryOnStartup;
   if (settings && Object.hasOwn(settings, 'coinCount')) patch.coinCount = settings.coinCount;
   if (settings && Object.prototype.hasOwnProperty.call(settings, "secondaryIdlePromptFontSize")) {
     patch.secondaryIdlePromptFontSize = settings.secondaryIdlePromptFontSize;

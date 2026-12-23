@@ -4,94 +4,108 @@ export const generatedTranslations = {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Enter a valid IPv4 address, e.g. 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Open secondary display on startup"
     }
   },
   "es-ES": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Introduce una dirección IPv4 válida, p. ej., 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Abrir pantalla secundaria al iniciar"
     }
   },
   "pt-PT": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Introduza um endereço IPv4 válido, por exemplo, 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Abrir ecrã secundário ao iniciar"
     }
   },
   "fr-FR": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Saisissez une adresse IPv4 valide, par exemple 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Ouvrir le second écran au démarrage"
     }
   },
   "de-DE": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Geben Sie eine gültige IPv4-Adresse ein, z. B. 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Zweiten Bildschirm beim Start öffnen"
     }
   },
   "pl-PL": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Wprowadź prawidłowy adres IPv4, np. 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Otwórz drugi ekran przy uruchomieniu"
     }
   },
   "ru-RU": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Введите действительный IPv4-адрес, например 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Открывать второй экран при запуске"
     }
   },
   "vi-VN": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Nhập địa chỉ IPv4 hợp lệ, ví dụ: 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Mở màn hình phụ khi khởi động"
     }
   },
   "it-IT": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Inserisci un indirizzo IPv4 valido, ad es. 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Apri lo schermo secondario all’avvio"
     }
   },
   "cs-CZ": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Zadejte platnou adresu IPv4, např. 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Otevřít druhou obrazovku při spuštění"
     }
   },
   "ko-KR": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "유효한 IPv4 주소를 입력하세요. 예: 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "시작 시 보조 화면 열기"
     }
   },
   "ro-RO": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "Introduceți o adresă IPv4 validă, de exemplu 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "Deschide ecranul secundar la pornire"
     }
   },
   "ar-SA": {
     "applicationSettings": {
       "memberPlatform": {
         "invalid": "أدخل عنوان IPv4 صالحًا، مثل 192.168.1.10"
-      }
+      },
+      "openSecondaryOnStartup": "فتح الشاشة الثانوية عند بدء التشغيل"
     }
   }
 };
 export const translatedSources = {
-  "applicationSettings.memberPlatform.invalid": "请输入有效的 IPv4 地址，例如 192.168.1.10"
+  "applicationSettings.memberPlatform.invalid": "请输入有效的 IPv4 地址，例如 192.168.1.10",
+  "applicationSettings.openSecondaryOnStartup": "启动时打开副屏"
 };

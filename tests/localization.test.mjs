@@ -239,7 +239,11 @@ test("Vue UI keeps Han interface copy inside the locale catalog", async () => {
       if (entry.isDirectory()) {
         await visit(entryUrl, entryRelative);
       } else if (/\.(?:vue|js)$/.test(entry.name) && !allowed.has(entryRelative)) {
-        const source = await readFile(entryUrl, "utf8");
+        // The generator stores the Chinese source strings after the translations
+        // to detect stale entries. Keep checking all translated UI values.
+        const file = await readFile(entryUrl, "utf8");
+        const source = entryRelative === "i18n/generated-translations.js"
+          ? file.split("export const translatedSources =", 1)[0] : file;
         const withoutComments = source
           .replace(/<!--[^]*?-->/g, "")
           .replace(/\/\*[^]*?\*\//g, "")

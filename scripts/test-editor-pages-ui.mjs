@@ -102,8 +102,19 @@ try {
   await check('三个页面在大小视口完整显示，返回关卡后矩阵可操作',async()=>{
     for(const width of [1920,1366,1024]){
       await page.setViewportSize({width,height:768});
-      for(const name of ['global','wiring','levels']){
+      let firstGlobal;
+      for(const name of ['global','wiring','global','levels','global','levels']){
         await tab(name).click();await page.waitForTimeout(150);
+        if(name==='global'){
+          const sizes=await page.locator('.global-config-dialog').evaluate(dialog=>
+            ['h2','h3','.global-config-label','input'].map(selector=>{
+              const el=dialog.querySelector(selector);
+              return [getComputedStyle(el).fontSize,el.getBoundingClientRect().height];
+            }));
+          assert.deepEqual(sizes.map(([size])=>size),['23.4px','18.2px','16.9px','16.9px']);
+          firstGlobal ??= sizes;
+          assert.deepEqual(sizes,firstGlobal);
+        }
         const save=await button('保存').boundingBox();assert.ok(save.x>=0&&save.y>=0&&save.x+save.width<=width);
         const panel=page.locator(name==='global'?'.global-config-page':name==='wiring'?'.game-wiring-page':'.editor-level-page');
         const bounds=await panel.boundingBox();assert.ok(bounds.width>0&&bounds.height>0);assert.ok(bounds.y+bounds.height<=770,JSON.stringify({name,width,bounds}));

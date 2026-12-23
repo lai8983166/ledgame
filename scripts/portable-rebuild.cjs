@@ -4,6 +4,7 @@ const { createHash, createPrivateKey, createPublicKey, randomUUID, sign } = requ
 const { createRequire } = require('node:module')
 const { execFileSync } = require('node:child_process')
 
+const { prepareReleaseDatabase } = require('./release-games.cjs')
 const PERSISTENT_DATA = ['database', 'settings', 'branding']
 const PRESERVED_ROOTS = ['data', 'resources/media', 'elc408']
 const ACTIVATION_MANIFEST = 'activation-build.json'
@@ -158,9 +159,10 @@ function publishArchive(source, destination, { copy = fs.copyFileSync, rename = 
   rename(temporary, destination)
 }
 
-async function verifyPreservedFiles(snapshot, stagedApp, projectRoot) {
-  for (const relative of [...PERSISTENT_DATA.map(name => `data/${name}`), 'resources/media', 'elc408']) {
-    const original = path.join(snapshot, relative)
+async function verifyPreservedFiles(snapshot, stagedApp, projectRoot, customerDatabase) {
+  for (const relative of [...PERSISTENT_DATA.map(name => `data/${name}`), 'resources/media', 'elc408', ...(customerDatabase ? ['resources/seed-database'] : [])]) {
+    const original = customerDatabase && ['data/database', 'resources/seed-database'].includes(relative)
+      ? customerDatabase : path.join(snapshot, relative)
     if (!exists(original)) continue
     requireUnlinkedAncestors(projectRoot, original)
     requireUnlinkedAncestors(projectRoot, path.join(stagedApp, relative))
@@ -203,7 +205,7 @@ async function requireStopped(source, probe) {
   }
 }
 
-function createBuildConfig(base, snapshot, output, projectRoot) {
+function createBuildConfig(base, snapshot, output, projectRoot, customerDatabase) {
   const config = structuredClone(base)
   config.directories = { ...config.directories, output }
   const { version } = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'))
@@ -214,6 +216,7 @@ function createBuildConfig(base, snapshot, output, projectRoot) {
     config.win = { ...config.win, artifactName: `\${productName}-${releaseVersion}-win.\${ext}` }
   }
   config.extraResources = (config.extraResources || []).map(entry => {
+    if (customerDatabase && entry.to === 'seed-database') return { ...entry, from: customerDatabase }
     if (typeof entry !== 'object' || entry.to !== 'media' || !exists(path.join(snapshot, 'resources', 'media'))) return entry
     return { from: path.join(snapshot, 'resources', 'media'), to: 'media', filter: ['**/*'] }
   })
@@ -222,7 +225,7 @@ function createBuildConfig(base, snapshot, output, projectRoot) {
     return { from: path.join(snapshot, 'elc408'), to: 'elc408', filter: ['**/*'] }
   })
   for (const name of PERSISTENT_DATA) {
-    const from = path.join(snapshot, 'data', name)
+    const from = name === 'database' && customerDatabase ? customerDatabase : path.join(snapshot, 'data', name)
     if (exists(from)) config.extraFiles.push({ from, to: `data/${name}`, filter: ['**/*'] })
   }
   // Reuse the installed Electron version. The normal hook, fuses and embedded
@@ -281,7 +284,10 @@ async function verifyReleaseArchive(archivePath, stagedApp) {
   const builderRequire = createRequire(require.resolve('electron-builder'))
   const packagingRequire = createRequire(builderRequire.resolve('app-builder-lib'))
   const { files } = await packagingRequire('unzipper').Open.file(archivePath)
-  for (const name of [standardExecutable.name, playExecutable.name,
+  const databases = ['data/database/runtime/ledgame.mv.db', 'resources/seed-database/runtime/ledgame.mv.db']
+  if (files.some(entry => entry.type === 'File' && /^(data\/database|resources\/seed-database)\//i.test(entry.path)
+      && !databases.includes(entry.path))) throw new Error('Unexpected database or backup in ZIP')
+  for (const name of [...databases, standardExecutable.name, playExecutable.name,
     'resources/app.asar', `resources/${ACTIVATION_MANIFEST}`, `resources/${ACTIVATION_SIGNATURE}`]) {
     const matching = files.filter(entry => entry.path.toLowerCase() === name.toLowerCase())
     if (matching.length !== 1 || matching[0].type !== 'File') {
@@ -340,7 +346,7 @@ function removeBuildDirectory(buildRoot, work, relative) {
 
 async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), target = 'dist',
   probe = runningPackageProcesses, prepare = prepareBuild, build = buildRelease, verify = verifyRelease,
-  verifyArchive = verifyReleaseArchive, signer = buildSigner } = {}) {
+  verifyArchive = verifyReleaseArchive, signer = buildSigner, prepareDatabase = prepareReleaseDatabase } = {}) {
   if (!['dir', 'zip', 'dist'].includes(target)) throw new Error('Expected portable rebuild target: dir, zip or dist')
   projectRoot = path.resolve(projectRoot)
   const base = JSON.parse(fs.readFileSync(path.join(projectRoot, 'electron-builder.json'), 'utf8'))
@@ -386,7 +392,9 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       const stage = inside(work, path.join(work, kind))
       const identity = createBuildIdentity(stage, kind, signManifest)
       const output = inside(stage, path.join(stage, 'output'))
-      const config = createBuildConfig(base, snapshot, output, projectRoot)
+      const customerDatabase = kind === 'release'
+        ? await prepareDatabase({ projectRoot, snapshot, stage, env: buildEnvironment() }) : null
+      const config = createBuildConfig(base, snapshot, output, projectRoot, customerDatabase)
       config.extraResources.push({ from: identity.manifest, to: ACTIVATION_MANIFEST },
         { from: identity.signature, to: ACTIVATION_SIGNATURE })
       const targets = kind === 'development' ? ['dir'] : ['dir', 'zip']
@@ -395,7 +403,7 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       requireUnlinkedAncestors(projectRoot, app)
       await verify(app)
       verifyBuildIdentity(app, identity)
-      await verifyPreservedFiles(snapshot, app, projectRoot)
+      await verifyPreservedFiles(snapshot, app, projectRoot, customerDatabase)
       for (const forbidden of ['activation', 'logs', 'session']) {
         if (exists(path.join(app, 'data', forbidden))) throw new Error(`Unexpected runtime data in release staging: ${forbidden}`)
       }
@@ -405,6 +413,7 @@ async function rebuildPortable({ projectRoot = path.resolve(__dirname, '..'), ta
       if (archive) {
         requireUnlinkedAncestors(projectRoot, archive)
         await verifyArchive(archive, app)
+        removeBuildDirectory(buildRoot, work, 'release/customer-database')
       }
       stages.set(kind, { app, identity, archive })
     }

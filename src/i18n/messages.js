@@ -1512,6 +1512,8 @@ for (const [locale,[secondaryIdleTopTitle,secondaryIdleBottomTitle,coinCount]] o
   mergedMessages[locale].applicationSettings = {...mergedMessages[locale].applicationSettings,secondaryIdleTopTitle,secondaryIdleBottomTitle,coinCount};
 }
 
+mergedMessages['zh-CN'].applicationSettings.openSecondaryOnStartup = '启动时打开副屏';
+
 const insertCoinsLabels = {
   'zh-CN': '请投币 {received}/{required}',
   'en-US': 'Insert coins {received}/{required}',

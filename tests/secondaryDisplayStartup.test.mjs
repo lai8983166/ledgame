@@ -23,16 +23,18 @@ function harness({ displays = [primary], selection = null, dev = false } = {}) {
       this.options = options;
       this.webContents = new EventEmitter();
       this.webContents.send = () => {};
-      this.webContents.focus = () => {};
+      this.webContents.focus = () => assert.fail('secondary took keyboard focus');
       windows.push(this);
     }
     isDestroyed() { return Boolean(this.destroyed); }
     isMinimized() { return false; }
     isVisible() { return Boolean(this.visible); }
     setMenuBarVisibility() {}
-    show() { this.visible = true; }
-    moveTop() {}
-    focus() {}
+    isFocusable() { return this.options.focusable; }
+    showInactive() { this.visible = true; this.inactiveShows = (this.inactiveShows || 0) + 1; }
+    show() { assert.ok(this.options.focusable); this.visible = true; }
+    moveTop() { assert.fail('secondary moved to foreground'); }
+    focus() { assert.fail('secondary took focus'); }
     setBounds(bounds) { this.bounds = bounds; }
     setFullScreen(value) { this.fullScreen = value; }
     loadURL(url) { this.url = url; }
@@ -40,6 +42,7 @@ function harness({ displays = [primary], selection = null, dev = false } = {}) {
     close() { this.destroyed = true; this.emit('closed'); }
   }
   const context = vm.createContext({
+    quitCleanupStarted:false, activationConfirmed:true,
     ...helpers, BrowserWindow: Window, path, __dirname: 'electron', isDev: dev,
     launchOptions: { devServerUrl: dev ? 'http://localhost:5173' : undefined },
     process: { env: { VITE_DEV_SERVER_URL: 'http://localhost:5173' } },
@@ -99,5 +102,25 @@ test('external attachment does not open or move a window until manually opened',
   assert.equal(h.settings.secondaryDisplay, null);
   await h.context.openSecondaryDisplay();
   assert.equal(h.windows.length, 2);
-  assert.doesNotMatch(source, /openAutomaticSecondaryDisplay/);
+  assert.equal(second.options.focusable,false);
+  assert.equal(second.inactiveShows,1);
+});
+
+test('startup respects persisted opt-in and automatic requests never cover the primary screen', async () => {
+  const h = harness();
+  h.settings.openSecondaryOnStartup = true;
+  await h.context.openSecondaryDisplay('startup');
+  await h.context.openSecondaryDisplay('debug');
+  assert.equal(h.windows.length,0);
+  h.displays.push(external);
+  h.settings.openSecondaryOnStartup = false;
+  await h.context.openSecondaryDisplay('startup');
+  assert.equal(h.windows.length,0);
+  h.settings.openSecondaryOnStartup = true;
+  await h.context.openSecondaryDisplay('startup');
+  h.windows[0].emit('ready-to-show');
+  await h.context.openSecondaryDisplay('debug');
+  assert.equal(h.windows.length,1);
+  assert.equal(h.windows[0].options.focusable,false);
+  assert.equal(h.windows[0].inactiveShows,1);
 });

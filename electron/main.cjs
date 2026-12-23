@@ -191,6 +191,7 @@ let gameLaunchRequested = launchDirectlyInGame
 let gameLaunchInProgress = false
 let activationConfirmed = false
 let activationFeaturesStarted = false
+let startupDisplayChecked = false
 const startupAbortController = new AbortController()
 const backendReadiness = createBackendReadiness((state) => {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -820,12 +821,12 @@ function activateSecondaryWindow(targetWindow = secondaryWindow) {
   if (targetWindow.isMinimized()) {
     targetWindow.restore()
   }
-  if (!targetWindow.isVisible()) {
-    targetWindow.show()
+  if (!targetWindow.isFocusable()) {
+    if (!targetWindow.isVisible()) targetWindow.showInactive()
+    return
   }
-  targetWindow.moveTop()
-  targetWindow.focus()
-  targetWindow.webContents.focus()
+  // Explicit fullscreen preview on the primary screen must remain dismissible.
+  targetWindow.show()
 }
 
 function closeSecondaryWindow() {
@@ -859,6 +860,7 @@ function createSecondaryWindow(display) {
     width: bounds.width,
     height: bounds.height,
     useContentSize: !display.primary,
+    focusable: display.primary,
     show: false,
     title: 'LED Game',
     backgroundColor: '#061019',
@@ -917,14 +919,16 @@ async function selectSecondaryDisplay(displayId) {
   return getSecondaryDisplayState()
 }
 
-async function openSecondaryDisplay() {
+async function openSecondaryDisplay(reason = 'manual') {
   const settings = await applicationSettings.get()
+  if (reason === 'startup' && (!settings.openSecondaryOnStartup || quitCleanupStarted || !activationConfirmed)) return
   const displays = currentDisplayDescriptors()
   const display = automaticSecondaryDisplay(displays, settings.secondaryDisplay)
   if (!display) {
     throw new Error('SECONDARY_DISPLAY_UNAVAILABLE')
   }
-  createSecondaryWindow(display)
+  // A single-screen fullscreen preview is only safe when explicitly requested.
+  if (!display.primary || reason === 'manual') createSecondaryWindow(display)
   return getSecondaryDisplayState()
 }
 
@@ -1160,6 +1164,10 @@ async function applyActivationState(state) {
     if (!activationConfirmed || quitCleanupStarted) return
     activationFeaturesStarted = true
     startRuntimeStateStream()
+    if (!startupDisplayChecked) {
+      startupDisplayChecked = true
+      void openSecondaryDisplay('startup').catch(error => appendStartupLog(`Secondary display unavailable: ${error.message}`))
+    }
   }
 }
 
@@ -2415,7 +2423,7 @@ ipcMain.handle('game:metadata-update', async (_event, gameId, patch) => {
   }
   return result
 })
-ipcMain.handle('secondary-display:open', () => openSecondaryDisplay())
+ipcMain.handle('secondary-display:open', (_event, reason) => openSecondaryDisplay(reason === 'debug' ? 'debug' : 'manual'))
 
 // ELC-408 SDK debug assistant IPC. The renderer can only call fixed actions;
 // the main process validates body shape and refuses arbitrary URLs/paths/bytes.

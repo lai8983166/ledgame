@@ -110,10 +110,7 @@ async function selectEditorPage(page) {
   if (page === 'wiring') wiringPageMounted.value = true;
   editorPage.value = page;
   await nextTick();
-  if (page === 'levels') {
-    measureMatrixContainer();
-    scheduleEditorFitMeasurement();
-  }
+  if (page === 'levels') measureMatrixContainer();
 }
 const levelMediaPicker = ref(null);
 const levelMediaFields = computed(() => [
@@ -741,6 +738,9 @@ function scheduleEditorFitMeasurement() {
   });
 }
 
+// A tab change need not resize the outer viewport. Refit after v-show updates.
+watch(editorPage, measureEditorFit, { flush: 'post' });
+
 function measureEditorFit() {
   if (!editorMounted) {
     return;
@@ -766,17 +766,20 @@ function measureEditorFit() {
   // Measure overflow beyond the currently pinned content box. Treating the
   // pinned width itself as a new natural minimum makes the fit dimensions grow
   // forever and leaves unused space below the editor after a resize.
-  const naturalBounds = measureNaturalEditorBounds(content);
-  const horizontalOverflow = Math.max(
+  // Scrollable configuration pages use the design size. Hidden matrix bounds
+  // and overflow from the outgoing level must not change their text scale.
+  const levelPage = editorPage.value === 'levels';
+  const naturalBounds = levelPage ? measureNaturalEditorBounds(content) : null;
+  const horizontalOverflow = levelPage ? Math.max(
     0,
     content.scrollWidth - content.clientWidth,
     naturalBounds.width - content.offsetWidth,
-  );
-  const verticalOverflow = Math.max(
+  ) : 0;
+  const verticalOverflow = levelPage ? Math.max(
     0,
     content.scrollHeight - content.clientHeight,
     naturalBounds.height - content.offsetHeight,
-  );
+  ) : 0;
   const naturalWidth = MIN_EDITOR_FIT_WIDTH + horizontalOverflow;
   const naturalHeight = MIN_EDITOR_FIT_HEIGHT + verticalOverflow;
   const fitScale = Math.min(
@@ -1186,7 +1189,6 @@ function savePixelLightLayout(layout) {
   document.value.commonConfig ||= {};
   document.value.commonConfig.pixelLightWiring = normalizePixelLightWiring(layout);
   pixelLightLayoutDraft.value = normalizePixelLightWiring(layout);
-  pixelLightLayoutOpen.value = false;
   saveFeedback.value = { id: ++toastSequence, message: t("simple.saveSuccess") };
 }
 
